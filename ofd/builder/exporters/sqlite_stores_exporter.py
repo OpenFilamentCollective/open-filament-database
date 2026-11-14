@@ -9,6 +9,7 @@ import lzma
 import sqlite3
 from pathlib import Path
 
+from ..attribution import attribution_meta_rows
 from ..models import Database
 from ..serialization import insert_entities
 
@@ -79,6 +80,7 @@ def export_sqlite_stores(db: Database, output_dir: str, version: str, generated_
     # Insert metadata
     cursor.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("version", version))
     cursor.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("generated_at", generated_at))
+    cursor.executemany("INSERT INTO meta (key, value) VALUES (?, ?)", attribution_meta_rows())
     cursor.execute(
         "INSERT INTO meta (key, value) VALUES (?, ?)", ("store_count", str(len(db.stores)))
     )

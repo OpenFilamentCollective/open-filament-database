@@ -14,6 +14,7 @@ from jsonschema import Draft7Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT7
 
+from ..attribution import attribution_fields
 from ..models import Database
 from ..serialization import entity_to_dict
 
@@ -433,6 +434,7 @@ def export_api(
         "version": version,
         "generated_at": generated_at,
         **({"commit": commit} if commit else {}),
+        **attribution_fields(),
         "stats": {
             "brands": len(db.brands),
             "materials": len(db.materials),
