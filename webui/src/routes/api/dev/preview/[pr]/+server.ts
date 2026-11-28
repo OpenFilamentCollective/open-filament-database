@@ -5,7 +5,7 @@
  *   submitted list (localStorage) as returned for changes, and go to /submissions/827.
  *   Everything after that is the normal code path.
  * - `GET /api/dev/preview/827?remove`: undo it, including a loaded revision of it.
- * - `GET /api/dev/preview/827?email=returned|changes_requested|rejected|merged|closed`:
+ * - `GET /api/dev/preview/827?email=returned|changes_requested|comment|rejected|merged|closed`:
  *   the email its contributor would get (`&format=text` for the text part).
  *
  * 404 outside development, and for PRs without a snapshot.
@@ -17,6 +17,7 @@ import {
 	changesRequestedEmail,
 	closedEmail,
 	mergedEmail,
+	newCommentsEmail,
 	rejectedEmail,
 	returnedEmail,
 	type EmailContent
@@ -63,6 +64,8 @@ function emailFor(
 			return rejectedEmail(prNumber, prUrl, 'Duplicate of an existing Insignia filament.', page);
 		case 'merged':
 			return mergedEmail(prNumber, prUrl, page);
+		case 'comment':
+			return newCommentsEmail(prNumber, prUrl, items.slice(0, 2), page);
 		case 'closed':
 			return closedEmail(prNumber, prUrl, page);
 		default:

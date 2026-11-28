@@ -584,6 +584,23 @@ export async function createIssueComment(
 	if (!response.ok) throw await ghError(response, 'Failed to comment');
 }
 
+/** Reply in the review thread of the inline comment `commentId`, as whoever owns `token`. */
+export async function replyToReviewComment(
+	token: string,
+	owner: string,
+	repo: string,
+	prNumber: number,
+	commentId: number,
+	body: string
+): Promise<void> {
+	const response = await ghFetch(
+		token,
+		`/repos/${owner}/${repo}/pulls/${prNumber}/comments/${commentId}/replies`,
+		{ method: 'POST', body: JSON.stringify({ body }) }
+	);
+	if (!response.ok) throw await ghError(response, 'Failed to reply');
+}
+
 /**
  * Merge a PR with a merge commit, the repo's convention.
  *

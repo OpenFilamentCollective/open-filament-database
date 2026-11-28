@@ -1,6 +1,7 @@
 /**
  * Tests for the GitHub webhook receiver (/api/webhooks/github): merged, closed web-editor
- * PRs (classified later by closeOutcome.ts), reopened, and changes-requested reviews.
+ * PRs (classified later by closeOutcome.ts), reopened, changes-requested reviews, and new
+ * comments (the batched comment email, commentNotifications.ts).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -18,7 +19,10 @@ const mocks = vi.hoisted(() => ({
 	handleWebEditorClose: vi.fn(async () => null),
 	setOutcome: vi.fn(async () => ({})),
 	getPrFeedback: vi.fn(async () => null),
-	invalidateFeedback: vi.fn()
+	invalidateFeedback: vi.fn(),
+	scheduleCommentEmail: vi.fn(),
+	cancelCommentEmail: vi.fn(),
+	markNotified: vi.fn(async () => {})
 }));
 
 vi.mock('$lib/server/webhooks', () => ({
@@ -39,6 +43,12 @@ vi.mock('$lib/server/githubApp', () => ({ getInstallationToken: mocks.getInstall
 vi.mock('$lib/server/github', () => ({ deleteBranch: mocks.deleteBranch }));
 vi.mock('$lib/server/closeOutcome', () => ({ handleWebEditorClose: mocks.handleWebEditorClose }));
 vi.mock('$lib/server/prOutcomes', () => ({ setOutcome: mocks.setOutcome }));
+vi.mock('$lib/server/commentNotifications', async (importOriginal) => ({
+	newestAt: (await importOriginal<typeof import('$lib/server/commentNotifications')>()).newestAt,
+	scheduleCommentEmail: mocks.scheduleCommentEmail,
+	cancelCommentEmail: mocks.cancelCommentEmail,
+	markNotified: mocks.markNotified
+}));
 vi.mock('$lib/server/feedback', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/feedback')>()),
 	getPrFeedback: mocks.getPrFeedback,
@@ -239,7 +249,7 @@ describe('POST /api/webhooks/github', () => {
 					author: 'maintainer',
 					body: 'Fix the name.',
 					url: '',
-					createdAt: '',
+					createdAt: '2026-11-02T10:00:00Z',
 					outdated: false
 				}
 			]
@@ -261,5 +271,62 @@ describe('POST /api/webhooks/github', () => {
 			[expect.objectContaining({ body: 'Fix the name.' })],
 			'https://editor.example/submissions/827'
 		);
+		// It lists every comment, so no comment email repeats them.
+		expect(mocks.cancelCommentEmail).toHaveBeenCalledWith(827);
+		expect(mocks.markNotified).toHaveBeenCalledWith(827, '2026-11-02T10:00:00Z');
+	});
+
+	it('a comment-only review from a person schedules the comment email', async () => {
+		const { pull_request } = prPayload('submitted', {});
+		const res = await call('pull_request_review', {
+			action: 'submitted',
+			review: { state: 'commented', body: '', user: { login: 'maintainer', type: 'User' } },
+			pull_request
+		});
+		expect(res.body).toMatchObject({ event: 'comment', uuid: UUID });
+		expect(mocks.scheduleCommentEmail).toHaveBeenCalledWith(827, 'https://github.com/o/r/pull/827', UUID);
+		expect(mocks.updateStatus).not.toHaveBeenCalled();
+	});
+
+	it('a bot review, or an edited one, sends nothing', async () => {
+		const { pull_request } = prPayload('submitted', {});
+		await call('pull_request_review', {
+			action: 'submitted',
+			review: { state: 'commented', user: { login: 'github-actions', type: 'Bot' } },
+			pull_request
+		});
+		await call('pull_request_review', {
+			action: 'edited',
+			review: { state: 'commented', user: { login: 'maintainer', type: 'User' } },
+			pull_request
+		});
+		expect(mocks.scheduleCommentEmail).not.toHaveBeenCalled();
+	});
+
+	it('a new conversation comment on a PR schedules the comment email', async () => {
+		const issue = {
+			number: 827,
+			body: `<!-- ofd-submission-uuid: ${UUID} -->\nSubmitted`,
+			html_url: 'https://github.com/o/r/pull/827',
+			pull_request: { html_url: 'https://github.com/o/r/pull/827' }
+		};
+		const res = await call('issue_comment', {
+			action: 'created',
+			issue,
+			comment: { user: { login: 'maintainer', type: 'User' } }
+		});
+		expect(res.body).toMatchObject({ event: 'comment', uuid: UUID });
+		expect(mocks.invalidateFeedback).toHaveBeenCalledWith(827);
+		expect(mocks.scheduleCommentEmail).toHaveBeenCalledWith(827, 'https://github.com/o/r/pull/827', UUID);
+
+		// Not for the bot's own comments (replies, notices), edits, or plain issues.
+		await call('issue_comment', { action: 'created', issue, comment: { user: { type: 'Bot' } } });
+		await call('issue_comment', { action: 'edited', issue, comment: { user: { type: 'User' } } });
+		await call('issue_comment', {
+			action: 'created',
+			issue: { ...issue, pull_request: undefined },
+			comment: { user: { type: 'User' } }
+		});
+		expect(mocks.scheduleCommentEmail).toHaveBeenCalledTimes(1);
 	});
 });

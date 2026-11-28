@@ -21,7 +21,10 @@ export interface FeedbackItem {
 	id: string;
 	kind: 'comment' | 'review' | 'inline';
 	source: 'ai' | 'maintainer';
+	/** GitHub login. */
 	author: string;
+	/** GitHub profile name, when set (see `authorLabel`). */
+	authorName?: string;
 	/** Display text: Markdown-ish plain text with suggestion blocks spelled out. */
 	body: string;
 	url: string;
@@ -31,6 +34,24 @@ export interface FeedbackItem {
 	/** For a reply: who and what it replies to. */
 	context?: { author: string; excerpt: string };
 	location?: FeedbackLocation;
+	/** Inline items: the review thread, as the id of its first comment (`t<id>`). */
+	thread?: string;
+}
+
+/**
+ * Something the contributor wrote back (the reply box on /submissions/[pr], posted by the
+ * bot, or a fork PR author's own comment). Never a feedback item: it is shown next to them.
+ */
+export interface ContributorReply {
+	id: string;
+	/** Display text, without the reply header. */
+	body: string;
+	url: string;
+	createdAt: string;
+	/** The feedback item it answers, or null for a general reply. */
+	inReplyTo: string | null;
+	/** Posted in a review thread: that thread (`t<id>` of its first comment). */
+	thread?: string;
 }
 
 export interface RejectComment {
@@ -67,6 +88,8 @@ export interface PrFeedback {
 	truncated: boolean;
 	/** When a fix was last pushed onto the PR from the web editor, or null. */
 	revisedAt: string | null;
+	/** What the contributor wrote back, oldest first. */
+	replies: ContributorReply[];
 }
 
 /** Where a submission stands, as the contributor sees it. */
@@ -84,6 +107,15 @@ export interface ReviseAccessInfo {
 	kind: PrKind;
 	login?: string;
 	isMaintainer: boolean;
+	/** The visitor made this submission (whether or not it can still be revised). */
+	isSubmitter: boolean;
+}
+
+/** Whether the visitor may write back to the reviewer (POST /api/submissions/[pr]/reply). */
+export interface ReplyAccessInfo {
+	allowed: boolean;
+	reason?: string;
+	signIn?: 'github' | 'simplyprint';
 }
 
 /** GET /api/submissions/[pr] */
@@ -100,7 +132,9 @@ export interface SubmissionFeedbackResponse {
 	truncated: boolean;
 	/** When a fix was last pushed onto the PR from the web editor, or null. */
 	revisedAt: string | null;
+	replies: ContributorReply[];
 	access: ReviseAccessInfo;
+	reply: ReplyAccessInfo;
 	/** Served from a development snapshot (/api/dev/preview/<pr>), not GitHub. */
 	preview?: boolean;
 }
@@ -162,4 +196,9 @@ export interface PickerRow {
 	pushable: boolean;
 	/** Why a fix can't be pushed, when `pushable` is false. */
 	pushReason?: string;
+}
+
+/** How a reviewer is named to the contributor: "Frida Rosenaa (frida-gh)", or just the login. */
+export function authorLabel(item: Pick<FeedbackItem, 'author' | 'authorName'>): string {
+	return item.authorName ? `${item.authorName} (${item.author})` : item.author;
 }

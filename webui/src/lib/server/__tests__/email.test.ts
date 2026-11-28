@@ -8,6 +8,7 @@ vi.mock('zeptomail', () => ({ SendMailClient: vi.fn() }));
 import {
 	changesRequestedEmail,
 	emailButton,
+	feedbackListHtml,
 	feedbackListText,
 	rejectedEmail,
 	returnedEmail
@@ -98,7 +99,13 @@ describe('other emails', () => {
 
 	it('numbers items in the text version', () => {
 		expect(feedbackListText(items)).toBe(
-			'1. night saphire · name (Automated review (unverified)):\nThe colour name is misspelled.\n\n2. General (maintainer):\nUse <b>the</b> datasheet & not the shop page.'
+			'1. night saphire · name (Automated review):\nThe colour name is misspelled.\n\n2. General (maintainer):\nUse <b>the</b> datasheet & not the shop page.'
 		);
+	});
+
+	it('names a reviewer by their GitHub profile name, with the login after it', () => {
+		const named = [{ ...items[1], author: 'coffandro', authorName: 'Frida Rosenaa' }];
+		expect(feedbackListText(named)).toContain('General (Frida Rosenaa (coffandro)):');
+		expect(feedbackListHtml(named)).toContain('· Frida Rosenaa (coffandro)</div>');
 	});
 });

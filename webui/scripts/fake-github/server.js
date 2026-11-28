@@ -102,7 +102,7 @@ const userJson = (login) => {
 };
 const gqlAuthor = (login) => {
 	const u = GH_USERS[login] || { login, type: 'User' };
-	return { login: u.login, __typename: u.type };
+	return u.type === 'User' ? { login: u.login, __typename: u.type, name: u.name ?? null } : { login: u.login, __typename: u.type };
 };
 const hashNum = (s) => parseInt(crypto.createHash('md5').update(s).digest('hex').slice(0, 7), 16);
 const prUrl = (n) => `${BASE}/${UPSTREAM}/pull/${n}`;
@@ -304,6 +304,20 @@ function reviewEvent(pr, review) {
 		repository: { full_name: UPSTREAM }
 	});
 }
+
+// A conversation comment (GitHub sends issue_comment for PR comments too).
+function commentEvent(pr, c) {
+	return fireWebhook('issue_comment', {
+		action: 'created',
+		issue: { number: pr.number, body: pr.body, html_url: prUrl(pr.number), pull_request: { html_url: prUrl(pr.number) } },
+		comment: commentRest(c),
+		sender: userJson(c.user),
+		repository: { full_name: UPSTREAM }
+	});
+}
+
+/** The review an inline comment or reply was filed under, for its pull_request_review event. */
+const reviewOf = (reviewId) => S.reviews.find((r) => r.id === reviewId);
 
 // --- PR lifecycle actions (used by REST and control) ---
 async function closePr(pr, login, { comment } = {}) {
@@ -833,7 +847,22 @@ on('POST', '/repos/:o/:r/issues/:n/comments', (req, { n }, auth, body) => {
 	const pr = needPr(n);
 	const c = addComment(pr, actorOf(auth), body.body);
 	log(`#${pr.number} comment by ${actorOf(auth)}: ${body.body.slice(0, 80).replace(/\n/g, ' ')}`);
+	commentEvent(pr, c);
 	return [201, commentRest(c)];
+});
+
+// Reply in the review thread of an inline comment (contributor replies, contributorReplies.ts).
+on('POST', '/repos/:o/:r/pulls/:n/comments/:cid/replies', (req, { n, cid }, auth, body) => {
+	needUser(auth);
+	const pr = needPr(n);
+	const target = S.reviewComments.find((c) => c.id === Number(cid) && c.pr === pr.number);
+	if (!target) throw httpError(404, 'Not Found');
+	// Like GitHub: only a thread's top-level comment can be replied to through this endpoint.
+	if (target.in_reply_to) throw httpError(422, 'Validation Failed', [{ resource: 'PullRequestReviewComment', code: 'invalid', field: 'in_reply_to', message: 'replies to replies are not supported' }]);
+	const c = addReply(pr, actorOf(auth), target.thread, body.body);
+	log(`#${pr.number} thread reply by ${actorOf(auth)}: ${body.body.slice(0, 80).replace(/\n/g, ' ')}`);
+	reviewEvent(pr, reviewOf(c.review));
+	return [201, { id: c.id, body: c.body, in_reply_to_id: c.in_reply_to, user: userJson(c.user), html_url: `${prUrl(pr.number)}#discussion_r${c.id}` }];
 });
 
 on('PATCH', '/repos/:o/:r/issues/comments/:cid', (req, { cid }, auth, body) => {
@@ -923,17 +952,30 @@ ctl('POST', '/reset', async () => (await reset(), [200, { ok: true }]));
 ctl('GET', '/state', () => [200, { main: S.repos.get(UPSTREAM).refs.get('heads/main'), repos: [...S.repos.values()].map((r) => ({ key: `${r.owner}/${r.name}`, refs: Object.fromEntries(r.refs) })), pulls: S.pulls.map(prRest), comments: S.comments, reviews: S.reviews, threads: S.threads.map((t) => ({ ...t, outdated: threadOutdated(t) })), reviewComments: S.reviewComments }]);
 ctl('GET', '/outbox', () => [200, S.outbox]);
 ctl('POST', '/outbox/clear', () => ((S.outbox = { emails: [], ofdWebhooks: [], ghWebhooks: [], log: [] }), [200, { ok: true }]));
-ctl('POST', '/pr/:n/comment', (req, { n }, a, b) => [200, addComment(needPr(n), b.as || 'maint', b.body)]);
-ctl('POST', '/pr/:n/inline', (req, { n }, a, b) => {
+ctl('POST', '/pr/:n/comment', async (req, { n }, a, b) => {
+	const pr = needPr(n);
+	const c = addComment(pr, b.as || 'maint', b.body);
+	await commentEvent(pr, c);
+	return [200, c];
+});
+ctl('POST', '/pr/:n/inline', async (req, { n }, a, b) => {
 	const pr = needPr(n);
 	const line = b.line === '' || b.line == null ? null : Number(b.line);
 	if (line != null) {
 		const lines = diffLines(pr, b.path);
 		if (!lines?.has(line)) throw httpError(422, `line ${line} of ${b.path} is not part of the diff`);
 	}
-	return [200, addThread(pr, b.as || 'maint', { path: b.path, line, body: b.body })];
+	const t = addThread(pr, b.as || 'maint', { path: b.path, line, body: b.body });
+	const first = S.reviewComments.find((c) => c.thread === t.id);
+	await reviewEvent(pr, reviewOf(first.review));
+	return [200, t];
 });
-ctl('POST', '/pr/:n/reply', (req, { n }, a, b) => [200, addReply(needPr(n), b.as || 'maint', Number(b.thread), b.body)]);
+ctl('POST', '/pr/:n/reply', async (req, { n }, a, b) => {
+	const pr = needPr(n);
+	const c = addReply(pr, b.as || 'maint', Number(b.thread), b.body);
+	await reviewEvent(pr, reviewOf(c.review));
+	return [200, c];
+});
 ctl('POST', '/pr/:n/review', async (req, { n }, a, b) => {
 	const pr = needPr(n);
 	const review = addReview(pr, b.as || 'maint', { body: b.body || '', event: b.event || 'COMMENT' });
@@ -980,6 +1022,8 @@ ctl('POST', '/pr/:n/ai-review', (req, { n }, a, b) => {
 ctl('POST', '/pr/:n/close', async (req, { n }, a, b) => (await closePr(needPr(n), b.as || 'maint', { comment: b.comment }), [200, { ok: true }]));
 ctl('POST', '/pr/:n/reopen', async (req, { n }, a, b) => (await reopenPr(needPr(n), b.as || 'maint'), [200, { ok: true }]));
 ctl('POST', '/pr/:n/merge', async (req, { n }, a, b) => [200, { sha: await mergePr(needPr(n), b.as || 'maint') }]);
+// GitHub's "Redeliver" button: the same pull_request event again (new delivery id).
+ctl('POST', '/pr/:n/redeliver', async (req, { n }, a, b) => (await prEvent(needPr(n), b.action || 'closed', b.as || 'maint'), [200, { ok: true }]));
 ctl('POST', '/pr/:n/maintainer-can-modify', (req, { n }, a, b) => {
 	const pr = needPr(n);
 	pr.maintainer_can_modify = b.value !== false && b.value !== 'false';

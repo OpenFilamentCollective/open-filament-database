@@ -15,7 +15,14 @@ import {
 import { getOutcome, type PrOutcome } from '$lib/server/prOutcomes';
 import { checkReviseAccess, type ReviseAccess } from '$lib/server/revision';
 import { getReadToken } from '$lib/server/readToken';
-import type { SubmissionStatus } from '$lib/types/feedback';
+import { isAnonBotEnabled } from '$lib/server/anonBot';
+import { awaitingContributor } from '$lib/server/feedback';
+import type {
+	ContributorReply,
+	FeedbackItem,
+	ReplyAccessInfo,
+	SubmissionStatus
+} from '$lib/types/feedback';
 
 export interface SubmissionContext {
 	token: string;
@@ -70,14 +77,13 @@ export async function loadSubmissionContext(
 export function submissionStatus(
 	pr: PullRequestDetails,
 	outcome: PrOutcome | undefined,
-	items: { createdAt: string }[],
-	revisedAt: string | null = null
+	items: Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread'>[],
+	revisedAt: string | null = null,
+	replies: ContributorReply[] = []
 ): SubmissionStatus {
 	if (pr.merged) return 'merged';
-	// An open PR needs the contributor only for feedback newer than the last fix they sent;
-	// after that it is back with the reviewer.
 	if (pr.state === 'open')
-		return items.some((i) => !revisedAt || i.createdAt > revisedAt) ? 'feedback' : 'open';
+		return awaitingContributor(items, revisedAt, replies).length > 0 ? 'feedback' : 'open';
 	if (outcome?.outcome === 'returned' || outcome?.outcome === 'rejected') return outcome.outcome;
 	return 'closed';
 }
@@ -93,6 +99,50 @@ export function publicAccess(access: ReviseAccess) {
 		signIn: access.signIn,
 		kind: access.kind,
 		login: access.login,
-		isMaintainer: access.isMaintainer
+		isMaintainer: access.isMaintainer,
+		isSubmitter: access.isSubmitter
 	};
+}
+
+/**
+ * Whether the visitor may write back to the reviewer: the submitter, while the submission is
+ * still in play (open, or returned and not yet resubmitted).
+ */
+export function replyAccess(
+	ctx: Pick<SubmissionContext, 'pr' | 'outcome' | 'access'>
+): ReplyAccessInfo {
+	const { pr, outcome, access } = ctx;
+	if (pr.merged) return { allowed: false, reason: 'This submission has been merged.' };
+	if (pr.state !== 'open') {
+		if (outcome?.supersededBy)
+			return {
+				allowed: false,
+				reason: `This submission was resubmitted as #${outcome.supersededBy}. Reply there.`
+			};
+		if (outcome?.outcome !== 'returned')
+			return { allowed: false, reason: 'This submission is closed.' };
+	}
+	if (access.kind === 'other')
+		return {
+			allowed: false,
+			reason: 'Reply on GitHub: this pull request was not made in the web editor.'
+		};
+	if (!access.isSubmitter) {
+		if (access.kind === 'bot')
+			return {
+				allowed: false,
+				reason: 'Sign in with the SimplyPrint account that made this submission to reply.',
+				signIn: 'simplyprint'
+			};
+		return {
+			allowed: false,
+			reason: access.login
+				? `Only @${pr.author} can reply here. Reply on GitHub instead.`
+				: 'Sign in with GitHub to reply.',
+			signIn: access.login ? undefined : 'github'
+		};
+	}
+	if (access.kind === 'bot' && !isAnonBotEnabled())
+		return { allowed: false, reason: 'The submission bot is not configured on this server.' };
+	return { allowed: true };
 }

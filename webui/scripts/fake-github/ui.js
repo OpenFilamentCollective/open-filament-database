@@ -41,7 +41,7 @@ window.addEventListener('DOMContentLoaded',()=>{ const s=document.getElementById
 function page(title, body, users) {
 	const opts = users ? Object.values(users).map((u) => `<option value="${esc(u.login)}">${esc(u.login)} (${u.type === 'Bot' ? 'bot' : u.perm})</option>`).join('') : '';
 	return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)} · fake GitHub</title><style>${CSS}</style><script>${JS}</script></head>
-<body><header><a href="/">🧪 fake GitHub</a><a href="/__outbox">Outbox</a><span class="grow"></span>
+<body><header><a href="/">🧪 fake GitHub</a><a href="/__outbox">Outbox</a>${process.env.FAKE_MAIL_URL ? `<a href="${esc(process.env.FAKE_MAIL_URL)}/__mail">Mailbox</a>` : ''}<span class="grow"></span>
 ${users ? `<label>Acting as <select id="as" onchange="setAs(this.value)">${opts}</select></label>` : ''}</header>
 <main>${body}</main><div id="toast"></div></body></html>`;
 }

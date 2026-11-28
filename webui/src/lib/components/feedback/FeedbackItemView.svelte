@@ -3,8 +3,15 @@
 	 * One review feedback item (see src/lib/server/feedback.ts): who said it, where, and what.
 	 * Bodies are plain text from GitHub; they are shown as text, with line breaks kept and
 	 * bare URLs linked, never rendered as HTML.
+	 *
+	 * On the /submissions/[pr] page (a reply context, replyContext.ts) it also shows the
+	 * contributor's replies to the item and lets them reply.
 	 */
-	import type { FeedbackItem } from '$lib/types/feedback';
+	import { authorLabel, type FeedbackItem } from '$lib/types/feedback';
+	import { linkRuns as runs } from '$lib/utils/linkRuns';
+	import { getReplyContext } from './replyContext';
+	import ReplyBox from './ReplyBox.svelte';
+	import ReplyView from './ReplyView.svelte';
 
 	interface Props {
 		item: FeedbackItem;
@@ -37,21 +44,12 @@
 	let expanded = $state(false);
 	let collapsed = $derived(addressed && !expanded);
 
-	/** Split text into plain and URL runs so URLs can be links without using {@html}. */
-	function runs(text: string): { text: string; href?: string }[] {
-		const out: { text: string; href?: string }[] = [];
-		const re = /https?:\/\/[^\s<>()[\]"']+[^\s<>()[\]"'.,;:!?]/g;
-		let last = 0;
-		for (const match of text.matchAll(re)) {
-			if (match.index! > last) out.push({ text: text.slice(last, match.index) });
-			out.push({ text: match[0], href: match[0] });
-			last = match.index! + match[0].length;
-		}
-		if (last < text.length) out.push({ text: text.slice(last) });
-		return out;
-	}
+	const replyCtx = getReplyContext();
+	let replies = $derived(replyCtx ? replyCtx.replies.filter((r) => r.inReplyTo === item.id) : []);
+	let replying = $state(false);
+	let masked = $state(false);
 
-	let who = $derived(item.source === 'ai' ? 'Automated review' : item.author);
+	let who = $derived(item.source === 'ai' ? 'Automated review' : authorLabel(item));
 	let entityName = $derived(item.location?.entityPath?.split('/').at(-1)?.replace(/_/g, ' '));
 </script>
 
@@ -115,6 +113,15 @@
 				{markedDone ? 'Not done' : 'Mark done'}
 			</button>
 		{/if}
+		{#if replyCtx?.allowed && !collapsed && !replying}
+			<button
+				type="button"
+				class="cursor-pointer text-primary hover:underline"
+				onclick={() => (replying = true)}
+			>
+				Reply
+			</button>
+		{/if}
 		{#if addressed}
 			<button
 				type="button"
@@ -150,5 +157,33 @@
 						class="text-primary underline">{run.text}</a
 					>{:else}{run.text}{/if}{/each}
 		</p>
+	{/if}
+	{#if !collapsed && replies.length > 0}
+		<ul class="mt-2 space-y-1.5">
+			{#each replies as reply (reply.id)}
+				<li><ReplyView {reply} /></li>
+			{/each}
+		</ul>
+	{/if}
+	{#if masked && !replying}
+		<p class="mt-1.5 text-xs text-muted-foreground">
+			Some words in your reply were masked before it was posted.
+		</p>
+	{/if}
+	{#if replyCtx && replying && !collapsed}
+		<div class="mt-2">
+			<ReplyBox
+				prNumber={replyCtx.prNumber}
+				replyTo={item.id}
+				autofocus
+				placeholder="Answer this, or ask the reviewer about it…"
+				onSent={async ({ censored }) => {
+					replying = false;
+					masked = censored;
+					await replyCtx.refresh();
+				}}
+				onCancel={() => (replying = false)}
+			/>
+		</div>
 	{/if}
 </article>

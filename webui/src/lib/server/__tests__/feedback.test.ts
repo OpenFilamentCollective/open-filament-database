@@ -16,6 +16,8 @@ import {
 	feedbackToText,
 	REVISION_MARKER,
 	MAINTAINER_REVISION_MARKER,
+	replyMarker,
+	parseReplyMarker,
 	type RawPullRequest,
 	type RawThread,
 	type RawThreadComment,
@@ -153,6 +155,14 @@ describe('rule helpers', () => {
 		);
 		expect(cleanBody('```suggestion\n```')).toBe('Suggested change: remove these lines');
 		expect(cleanBody('🟡 Misspelled name. _(unverified: AI opinion)_')).toBe('🟡 Misspelled name.');
+		// The current AI review's tag (real #891, #913).
+		expect(cleanBody("🔴 The page for this spool (38-7986-2) has no compostability claim. Remove it. _(AI opinion)_")).toBe(
+			'🔴 The page for this spool (38-7986-2) has no compostability claim. Remove it.'
+		);
+		// Only the tag goes, not other parentheses.
+		expect(cleanBody('Use the TDS (AI opinion aside, the shop is wrong).')).toBe(
+			'Use the TDS (AI opinion aside, the shop is wrong).'
+		);
 	});
 });
 
@@ -433,6 +443,90 @@ describe('selectFeedback', () => {
 		);
 		expect(result.items[0]).toMatchObject({ outdated: true, location: { line: 5 } });
 		expect(result.truncated).toBe(true);
+	});
+});
+
+describe('contributor replies', () => {
+	const bot = { login: 'ofd-anon-pr-bot', __typename: 'Bot' };
+	const botPr = (o: Partial<RawPullRequest>) =>
+		pr({
+			author: bot,
+			headRefName: 'ofd-anon-4df9035c-eff0-4bfc-b4df-4c109ec197cc',
+			headRepository: { name: 'test-repo', owner: { login: 'TestOwner' } },
+			...o
+		});
+	const replyBody = (text: string, to?: string) =>
+		`${replyMarker(to)}\n💬 **Reply from the contributor** (sent from the web editor)\n\n> In reply to [maintainer](https://x): Why?\n\n${text}`;
+
+	it('reads the marker', () => {
+		expect(parseReplyMarker('<!-- ofd-reply -->\nHi')).toEqual({ inReplyTo: null });
+		expect(parseReplyMarker('<!-- ofd-reply:c12 -->\nHi')).toEqual({ inReplyTo: 'c12' });
+		expect(parseReplyMarker('Hi <!-- ofd-reply -->')).toBeNull();
+	});
+
+	it("collects the bot's marked replies on a bot PR, never as feedback", () => {
+		const question = comment(human('maintainer'), 'Where is this colour from?', '2026-11-01T10:00:00Z');
+		const answer = comment(bot, replyBody('From the spool label.', `c${question.databaseId}`), '2026-11-01T11:00:00Z');
+		const ask = comment(bot, replyBody('Is anything else missing?'), '2026-11-01T12:00:00Z');
+		const unmarked = comment(bot, 'Returned for changes …', '2026-11-01T12:30:00Z');
+		const inline = threadComment(human('maintainer'), 'Is this hex right?', 1, null, '2026-11-01T10:00:00Z');
+		const inlineAnswer = threadComment(bot, replyBody('Yes, measured.'), null, inline.databaseId, '2026-11-01T11:00:00Z');
+
+		const result = selectFeedback(
+			botPr({
+				comments: { totalCount: 4, nodes: [question, answer, ask, unmarked] },
+				reviewThreads: { totalCount: 1, nodes: [thread(VARIANT, 5, [inline, inlineAnswer])] }
+			})
+		);
+
+		expect(result.items.map((i) => i.id)).toEqual([`c${question.databaseId}`, `t${inline.databaseId}`]);
+		expect(result.items[1].thread).toBe(`t${inline.databaseId}`);
+		expect(result.replies).toEqual([
+			expect.objectContaining({ id: `c${answer.databaseId}`, body: 'From the spool label.', inReplyTo: `c${question.databaseId}` }),
+			expect.objectContaining({
+				id: `t${inlineAnswer.databaseId}`,
+				body: 'Yes, measured.',
+				inReplyTo: `t${inline.databaseId}`,
+				thread: `t${inline.databaseId}`
+			}),
+			expect.objectContaining({ id: `c${ask.databaseId}`, body: 'Is anything else missing?', inReplyTo: null })
+		]);
+	});
+
+	it('ignores a marker from anyone but the PR author', () => {
+		const forged = comment(human('someone'), replyBody('I am the contributor'));
+		const otherBotReply = comment(otherBot, replyBody('Me too'));
+		const result = selectFeedback(botPr({ comments: { totalCount: 2, nodes: [forged, otherBotReply] } }));
+		expect(result.replies).toEqual([]);
+		// A person's comment still counts as feedback, marker or not.
+		expect(result.items.map((i) => i.id)).toEqual([`c${forged.databaseId}`]);
+	});
+
+	it("on a fork PR, the author's own comments and thread answers are replies", () => {
+		const author = human('contributor');
+		const general = comment(author, 'I took the values from the datasheet.');
+		const command = comment(author, '/rerun');
+		const inline = threadComment(human('maintainer'), 'Source?', 1);
+		const answer = threadComment(author, 'The TDS, page 2.', null, inline.databaseId);
+		const ownNote = threadComment(author, '💬 **From the contributor:** kept as is', 2);
+
+		const result = selectFeedback(
+			pr({
+				author,
+				headRefName: 'ofd-changes-1793377165446',
+				comments: { totalCount: 2, nodes: [general, command] },
+				reviewThreads: {
+					totalCount: 2,
+					nodes: [thread(VARIANT, 5, [inline, answer]), thread(VARIANT, 9, [ownNote])]
+				}
+			})
+		);
+
+		expect(result.replies.map((r) => [r.id, r.inReplyTo])).toEqual([
+			[`c${general.databaseId}`, null],
+			[`t${answer.databaseId}`, `t${inline.databaseId}`]
+		]);
+		expect(result.items.map((i) => i.id)).toEqual([`t${inline.databaseId}`]);
 	});
 });
 

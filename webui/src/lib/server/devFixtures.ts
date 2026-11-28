@@ -92,7 +92,8 @@ const SUBMITTER_ACCESS = {
 	via: 'bot',
 	mode: 'resubmit',
 	kind: 'bot',
-	isMaintainer: false
+	isMaintainer: false,
+	isSubmitter: true
 } as const;
 
 export function previewFeedbackResponse(snapshot: PreviewSnapshot): SubmissionFeedbackResponse {
@@ -103,7 +104,10 @@ export function previewFeedbackResponse(snapshot: PreviewSnapshot): SubmissionFe
 		items: items(snapshot),
 		truncated: false,
 		revisedAt: null,
+		replies: [],
 		access: { ...SUBMITTER_ACCESS },
+		// A preview can't post anything.
+		reply: { allowed: false, reason: 'Replies are off in a development preview.' },
 		preview: true
 	};
 }

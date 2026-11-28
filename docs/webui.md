@@ -225,6 +225,19 @@ Inline comments are mapped to the entity and field they are about (e.g. *Night S
 1. "Fix in the editor" loads the PR's changes into the editor, rebased onto current `main`, with a banner on every page it touches listing the feedback for that entity. Items whose field you have changed since loading are marked.
 2. Submitting from the Changes menu then either pushes the fix onto the PR (still open) or opens a new PR replacing it (returned), linked both ways.
 
+**Questions and replies** (no GitHub account needed): on `/submissions/[pr]` the contributor can **Reply** to any feedback item, or ask something in **Questions & replies** (`#reply`).
+- Only the submitter can reply (the same SimplyPrint account for bot PRs, the PR author for fork PRs), and only while the submission is open or returned and not resubmitted.
+- The bot posts the reply on the PR. On a fork PR it is posted with the author's own token. An answer to an inline comment goes into that review thread. Anything else is a conversation comment that quotes what it answers.
+- Slurs and profanity are masked before posting (`obscenity`, `src/lib/server/moderation.ts`). @-mentions can't ping anyone. Replies are capped at 4000 characters and 10 per PR per hour.
+- Replies are shown to the contributor under the item they answer and never count as feedback. An item the contributor replied to counts as answered: an open PR goes back to *Awaiting review* once every item is fixed or answered.
+
+**Emails on new comments**: when a person comments or submits a review on a bot PR with a stored email, the contributor gets a "A reviewer commented" email. It lists the new feedback and links to the reply box.
+- Comments are batched until the PR has been quiet for `OFD_COMMENT_EMAIL_DELAY_MS` (default two minutes).
+- A comment is emailed only once (the `comment_notifications` table).
+- Notes, bot comments, the AI review and the contributor's own replies never trigger it.
+- Emails can't be replied to, and each one says so and points to the reply box.
+- The GitHub webhook must also subscribe to **Issue comments** for conversation comments to trigger it.
+
 **Finding it again**: a **Submissions** link appears in the navbar once this browser has submitted anything, with a ⚠ when one needs changes (returned, or changes requested). It opens `/submissions`, the list of this browser's submissions. Emails link the submission page with a button.
 
 **Trying it locally** (development only): open `/api/dev/preview/827` to see #827, from a snapshot in `src/lib/server/devFixtures/`, as a returned submission from its contributor's side: it adds the PR to this browser's submissions and opens its page, and from there everything (navbar warning, "Fix in the editor", the banners) is the normal flow. `?remove` undoes it; `?email=returned` (or `changes_requested`, `rejected`, `merged`, `closed`) shows the email it would send. It affects only your browser, needs no GitHub credentials, and can't be submitted or saved to disk.

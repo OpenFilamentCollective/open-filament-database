@@ -10,7 +10,16 @@ uv run -m ofd build -o /tmp/ofd-dist --skip-sqlite --skip-csv
 node scripts/fake-github/dev.mjs --work /tmp/ofd-fake --dataset-dir /tmp/ofd-dist
 #   app          http://localhost:5173   (vite dev, PUBLIC_APP_MODE=cloud)
 #   fake GitHub  http://localhost:4010   (maintainer UI, outbox, control API)
+#   fake mail    https://localhost:4011/__mail   (ZeptoMail stand-in + mailbox)
 ```
+
+Emails go through the real ZeptoMail SDK path (`src/lib/server/email.ts`) to `mail.js`, a fake
+ZeptoMail over HTTPS (the SDK only speaks https; `dev.mjs` makes a throwaway self-signed cert in
+`--work` and trusts it via `NODE_EXTRA_CA_CERTS`). It checks the API token and payload shape like
+the real API, and keeps every message: `/__mail` lists them, `/__mail/<id>` shows the HTML as the
+recipient sees it, `/__mail/<id>/text` the plain-text part, `/__mail/<id>/raw` the request.
+Inject failures with `POST /__control/mail/fail {"status":500,"count":1,"delayMs":0,"body":"json"|"html"}`.
+`--mail outbox` restores the old shortcut (`EMAIL_OUTBOX_URL`, emails in the fake GitHub's Outbox).
 
 `dev.mjs` writes an isolated `.env` into `--work` and points SvelteKit at it (`OFD_ENV_DIR`), so
 `webui/.env` and its real credentials are never loaded. It generates a throwaway GitHub App key.
@@ -24,8 +33,12 @@ node scripts/fake-github/dev.mjs --work /tmp/ofd-fake --dataset-dir /tmp/ofd-dis
 - Write permissions: own fork, upstream with write access, forks whose open PR allows maintainer edits.
 - GitHub and SimplyPrint OAuth with a "sign in as…" picker
   (GitHub: `maint`, `maint2`, `contrib-gh`, `outsider`; SimplyPrint: Alice, Bob, Nina-without-email).
-- Signed webhooks back to the app (`pull_request` opened/closed/reopened, `pull_request_review`).
-- Outbox: emails (`EMAIL_OUTBOX_URL`) and the editor's outgoing OFD webhooks (`WEBHOOK_URL_*`).
+- Signed webhooks back to the app (`pull_request` opened/closed/reopened, `pull_request_review`,
+  including inline comments and replies, and `issue_comment` for conversation comments).
+- Replies in review threads (`POST /repos/:o/:r/pulls/:n/comments/:id/replies`), used by the
+  contributor reply box.
+- Outbox: the editor's outgoing OFD webhooks (`WEBHOOK_URL_*`), and emails with `--mail outbox`.
+- ZeptoMail (`mail.js`): send-mail API, token check, failure injection, mailbox UI.
 
 ## Acting as a maintainer
 Open http://localhost:4010/ : PR list, PR pages with comment / inline comment / review /

@@ -119,7 +119,8 @@ function response(overrides: Partial<PrChangesResponse> = {}): PrChangesResponse
 			via: 'bot',
 			mode: 'amend',
 			kind: 'bot',
-			isMaintainer: false
+			isMaintainer: false,
+			isSubmitter: true
 		},
 		...overrides
 	};

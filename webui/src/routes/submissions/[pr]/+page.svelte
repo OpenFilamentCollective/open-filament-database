@@ -4,12 +4,19 @@
 	 * the sticky PR comment and the Changes menu. "Fix in the editor" loads the PR's changes
 	 * (stores/revision.ts); they are then editable right here, one card per entry with the
 	 * feedback pinned to its fields.
+	 *
+	 * The contributor can also write back: reply to any item, or ask the reviewer something in
+	 * "Questions & replies" (#reply, linked from the emails). Replies are posted on the PR by the
+	 * bot, so no GitHub account is needed.
 	 */
 	import { onMount } from 'svelte';
 	import { Button, LoadingSpinner } from '$lib/components/ui';
 	import FeedbackItemView from '$lib/components/feedback/FeedbackItemView.svelte';
 	import ChangeCard from '$lib/components/feedback/ChangeCard.svelte';
 	import FixFlow from '$lib/components/feedback/FixFlow.svelte';
+	import ReplyBox from '$lib/components/feedback/ReplyBox.svelte';
+	import ReplyView from '$lib/components/feedback/ReplyView.svelte';
+	import { setReplyContext } from '$lib/components/feedback/replyContext';
 	import { requestSubmit } from '$lib/stores/submitRequest';
 	import { authStore } from '$lib/stores/auth';
 	import { changeCount, changeStore, changesList } from '$lib/stores/changes';
@@ -32,19 +39,39 @@
 	let openError = $state<string | null>(null);
 	let confirmDiscard = $state(false);
 
-	async function fetchInfo() {
-		loading = true;
+	/** `quiet`: refresh in place (after a reply) instead of showing the loading state. */
+	async function fetchInfo({ quiet = false }: { quiet?: boolean } = {}) {
+		if (!quiet) loading = true;
 		loadError = null;
 		try {
 			const res = await fetch(`/api/submissions/${data.prNumber}`);
 			const body = await res.json().catch(() => ({}));
-			if (!res.ok) loadError = body.error || `Failed to load #${data.prNumber}`;
-			else info = body as SubmissionFeedbackResponse;
+			if (!res.ok) {
+				if (!quiet) loadError = body.error || `Failed to load #${data.prNumber}`;
+			} else info = body as SubmissionFeedbackResponse;
 		} catch {
-			loadError = 'Could not reach the server.';
+			if (!quiet) loadError = 'Could not reach the server.';
 		} finally {
 			loading = false;
 		}
+	}
+
+	setReplyContext({
+		get prNumber() {
+			return data.prNumber;
+		},
+		get replies() {
+			return info?.replies ?? [];
+		},
+		get allowed() {
+			return !!info?.reply?.allowed;
+		},
+		refresh: () => fetchInfo({ quiet: true })
+	});
+
+	/** After a general reply: its "masked" notice stays in the box itself. */
+	async function onGeneralReply() {
+		await fetchInfo({ quiet: true });
 	}
 
 	onMount(async () => {
@@ -103,6 +130,21 @@
 	});
 
 	let general = $derived(alreadyLoaded ? generalFeedback($revisionStore) : []);
+
+	/**
+	 * Replies not shown under an item: general ones, and answers to items no longer open
+	 * (resolved on GitHub since).
+	 */
+	let looseReplies = $derived.by(() => {
+		const shown = new Set([
+			...(info?.items ?? []).map((i) => i.id),
+			...(alreadyLoaded ? ($revisionStore?.feedback ?? []).map((i) => i.id) : [])
+		]);
+		return (info?.replies ?? []).filter((r) => !r.inReplyTo || !shown.has(r.inReplyTo));
+	});
+	let showConversation = $derived(
+		!!info && (info.reply.allowed || !!info.reply.signIn || looseReplies.length > 0)
+	);
 
 	/**
 	 * Feedback about entries that are no longer part of the changes (undone, or reverted to
@@ -341,6 +383,12 @@
 						<strong class="text-foreground">💬 Comment</strong> to tell the reviewer why a value is like
 						it is.
 					</li>
+					{#if info.reply.allowed}
+						<li>
+							<strong class="text-foreground">Reply</strong> to answer the reviewer or ask about something,
+							without changing anything.
+						</li>
+					{/if}
 					<li>
 						When you're done, press <strong class="text-foreground">Send fixes</strong>.
 					</li>
@@ -500,6 +548,43 @@
 					kind are shown.
 				</p>
 			{/if}
+		{/if}
+
+		{#if showConversation}
+			<section id="reply" class="mt-10 scroll-mt-4 border-t pt-6">
+				<h2 class="mb-1 text-lg font-semibold">Questions & replies</h2>
+				<p class="mb-4 text-sm text-muted-foreground">
+					Ask the reviewer something, or answer a question they asked. Your message is posted on
+					this contribution for the reviewers. When they answer, it shows up here and you get an
+					email.
+				</p>
+				{#if looseReplies.length > 0}
+					<ul class="mb-4 space-y-2">
+						{#each looseReplies as reply (reply.id)}
+							<li>
+								<ReplyView
+									{reply}
+									note={reply.inReplyTo ? 'about an earlier comment' : undefined}
+								/>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				{#if info.reply.allowed}
+					<ReplyBox
+						prNumber={data.prNumber}
+						placeholder="Ask a question or leave a comment for the reviewer…"
+						onSent={onGeneralReply}
+					/>
+				{:else if info.reply.signIn}
+					<p class="mb-3 text-sm text-muted-foreground">{info.reply.reason}</p>
+					<Button onclick={() => signIn(info!.reply.signIn!)} variant="outline" size="md">
+						Sign in with {info.reply.signIn === 'github' ? 'GitHub' : 'SimplyPrint'}
+					</Button>
+				{:else if info.reply.reason}
+					<p class="text-sm text-muted-foreground">{info.reply.reason}</p>
+				{/if}
+			</section>
 		{/if}
 	{/if}
 </div>

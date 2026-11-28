@@ -21,12 +21,14 @@ function prune(entry: RateEntry, now: number): void {
 }
 
 /**
- * Check if the given IP is allowed to make a submission.
- * Records the attempt if allowed.
+ * Check if the given key (an IP, or `<action>:<ip>`) is allowed another attempt within the
+ * hour: `limit` of them, by default ANON_RATE_LIMIT_PER_HOUR. Records the attempt if allowed.
  */
-export function checkRateLimit(ip: string): { allowed: boolean; retryAfterMs?: number } {
+export function checkRateLimit(
+	ip: string,
+	limit: number = getLimit()
+): { allowed: boolean; retryAfterMs?: number } {
 	const now = Date.now();
-	const limit = getLimit();
 
 	let entry = entries.get(ip);
 	if (!entry) {

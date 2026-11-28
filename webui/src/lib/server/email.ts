@@ -7,7 +7,7 @@
  */
 import { SendMailClient } from 'zeptomail';
 import { env as privateEnv } from '$env/dynamic/private';
-import type { FeedbackItem } from '$lib/types/feedback';
+import { authorLabel, type FeedbackItem } from '$lib/types/feedback';
 
 let client: any | null = null;
 
@@ -162,7 +162,8 @@ function itemWhere(item: FeedbackItem): string {
 }
 
 function itemWho(item: FeedbackItem): string {
-	return item.source === 'ai' ? 'Automated review (unverified)' : item.author;
+	// No "unverified" here: an email only goes out once a maintainer sent the item back.
+	return item.source === 'ai' ? 'Automated review' : authorLabel(item);
 }
 
 export function feedbackListText(items: FeedbackItem[]): string {
@@ -186,6 +187,25 @@ export function feedbackListHtml(items: FeedbackItem[]): string {
 	return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 8px 0 4px;">\n${rows}\n</table>`;
 }
 
+/**
+ * Emails come from an address nobody reads. `canReply`: the contributor can still write back
+ * to the reviewer, in the reply box on the submission page.
+ */
+function noReply(canReply: boolean, submissionUrl?: string): { html: string; text: string } {
+	const text =
+		canReply && submissionUrl
+			? `You can't reply to this email. To answer the reviewer or ask a question, use the reply box on your submission page: ${submissionUrl}#reply`
+			: "Please don't reply to this email: replies aren't read.";
+	const html =
+		canReply && submissionUrl
+			? `You can't reply to this email. To answer the reviewer or ask a question, use the <a href="${escapeHtml(`${submissionUrl}#reply`)}" target="_blank" style="color: ${BRAND};">reply box on your submission page</a>.`
+			: "Please don't reply to this email: replies aren't read.";
+	return {
+		text,
+		html: paragraph(`<span style="font-size: 13px; color: #6b7280;">${html}</span>`)
+	};
+}
+
 /** The main call to action: the submission page when known, otherwise the pull request. */
 function action(
 	submissionUrl: string | undefined,
@@ -203,32 +223,36 @@ function action(
 
 export function mergedEmail(prNumber: number, prUrl: string, submissionUrl?: string): EmailContent {
 	const cta = action(submissionUrl, prUrl, 'View your submission');
+	const nr = noReply(false);
 	return {
 		subject: `Your filament submission has been merged!`,
-		text: `Great news! Your filament database submission has been reviewed and merged.\n\nYour changes are now part of the Open Filament Database and go live with the next nightly dataset build. Thank you for contributing!\n\n${cta.text}\n\n${FOOTER_TEXT}\n`,
+		text: `Great news! Your filament database submission has been reviewed and merged.\n\nYour changes are now part of the Open Filament Database and go live with the next nightly dataset build. Thank you for contributing!\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Your submission has been merged!') +
 				paragraph('Great news! Your filament database submission has been reviewed and merged.') +
 				paragraph(
 					'Your changes are now part of the Open Filament Database and go live with the next nightly dataset build. Thank you for contributing!'
 				) +
-				cta.html
+				cta.html +
+				nr.html
 		)
 	};
 }
 
 export function closedEmail(prNumber: number, prUrl: string, submissionUrl?: string): EmailContent {
 	const cta = action(submissionUrl, prUrl, 'View your submission');
+	const nr = noReply(false);
 	return {
 		subject: `Your filament submission was closed`,
-		text: `Your filament database submission was closed without being merged.\n\nThis may happen if the submission was a duplicate or didn't meet the database requirements. Feel free to submit again with corrections.\n\n${cta.text}\n\n${FOOTER_TEXT}\n`,
+		text: `Your filament database submission was closed without being merged.\n\nThis may happen if the submission was a duplicate or didn't meet the database requirements. Feel free to submit again with corrections.\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Your submission was closed') +
 				paragraph('Your filament database submission was closed without being merged.') +
 				paragraph(
 					"This may happen if the submission was a duplicate or didn't meet the database requirements. Feel free to submit again with corrections."
 				) +
-				cta.html
+				cta.html +
+				nr.html
 		)
 	};
 }
@@ -245,11 +269,12 @@ export function changesRequestedEmail(
 	submissionUrl?: string
 ): EmailContent {
 	const cta = action(submissionUrl, prUrl, 'Fix it in the web editor');
+	const nr = noReply(true, submissionUrl);
 	const commentsText = reviewComments ? `Reviewer comments:\n${reviewComments}\n\n` : '';
 	const itemsText = items.length ? `All feedback so far:\n\n${feedbackListText(items)}\n\n` : '';
 	return {
 		subject: `Changes requested on your filament submission`,
-		text: `A reviewer has requested changes on your filament database submission.\n\n${commentsText}${itemsText}${cta.text}\n\n${FOOTER_TEXT}\n`,
+		text: `A reviewer has requested changes on your filament database submission.\n\n${commentsText}${itemsText}${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Changes requested on your submission') +
 				paragraph('A reviewer has requested changes on your filament database submission.') +
@@ -259,7 +284,8 @@ export function changesRequestedEmail(
 				(items.length
 					? paragraph('<strong>All feedback so far</strong>') + feedbackListHtml(items)
 					: '') +
-				cta.html
+				cta.html +
+				nr.html
 		)
 	};
 }
@@ -272,10 +298,11 @@ export function returnedEmail(
 	submissionUrl?: string
 ): EmailContent {
 	const cta = action(submissionUrl, prUrl, 'Fix it in the web editor');
+	const nr = noReply(true, submissionUrl);
 	const count = `${items.length} thing${items.length === 1 ? '' : 's'}`;
 	return {
 		subject: `Your filament submission needs a few changes`,
-		text: `A reviewer looked at your filament database submission and sent it back with ${count} to fix.\n\nFeedback:\n\n${feedbackListText(items)}\n\nYour changes load back into the editor with the feedback next to them. Then send it again.\n\n${cta.text}\n\n${FOOTER_TEXT}\n`,
+		text: `A reviewer looked at your filament database submission and sent it back with ${count} to fix.\n\nFeedback:\n\n${feedbackListText(items)}\n\nYour changes load back into the editor with the feedback next to them. Then send it again.\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Your submission needs a few changes') +
 				paragraph(
@@ -285,7 +312,8 @@ export function returnedEmail(
 				paragraph(
 					'<span style="font-size: 14px; color: #4b5563;">Your changes load back into the editor with the feedback next to them. Then send it again.</span>'
 				) +
-				cta.html
+				cta.html +
+				nr.html
 		)
 	};
 }
@@ -298,9 +326,10 @@ export function rejectedEmail(
 	submissionUrl?: string
 ): EmailContent {
 	const cta = action(submissionUrl, prUrl, 'View your submission');
+	const nr = noReply(false);
 	return {
 		subject: `Your filament submission was not accepted`,
-		text: `Your filament database submission was closed without being merged.\n\n${reason ? `Reason given by the reviewer:\n${reason}\n\n` : ''}${cta.text}\n\n${FOOTER_TEXT}\n`,
+		text: `Your filament database submission was closed without being merged.\n\n${reason ? `Reason given by the reviewer:\n${reason}\n\n` : ''}${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Your submission was not accepted') +
 				paragraph('Your filament database submission was closed without being merged.') +
@@ -308,7 +337,37 @@ export function rejectedEmail(
 					? paragraph('<strong>Reason given by the reviewer</strong>') +
 						`<blockquote style="margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid #9ca3af; background-color: #f8f9fa; color: #1f2328;">${textToHtml(reason)}</blockquote>`
 					: '') +
-				cta.html
+				cta.html +
+				nr.html
+		)
+	};
+}
+
+/**
+ * A reviewer commented on an open submission: a question, or something to look at. `items`
+ * are only the comments the contributor hasn't been emailed about yet.
+ */
+export function newCommentsEmail(
+	prNumber: number,
+	prUrl: string,
+	items: FeedbackItem[],
+	submissionUrl?: string
+): EmailContent {
+	const cta = action(submissionUrl && `${submissionUrl}#reply`, prUrl, 'Reply in the web editor');
+	const nr = noReply(true, submissionUrl);
+	const what = items.length === 1 ? 'a comment' : `${items.length} comments`;
+	return {
+		subject: `A reviewer commented on your filament submission`,
+		text: `A reviewer left ${what} on your filament database submission.\n\n${feedbackListText(items)}\n\nYou can answer, ask a question, or fix your changes from your submission page.\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
+		html: layout(
+			heading('A reviewer commented on your submission') +
+				paragraph(`A reviewer left ${escapeHtml(what)} on your filament database submission.`) +
+				feedbackListHtml(items) +
+				paragraph(
+					'<span style="font-size: 14px; color: #4b5563;">You can answer, ask a question, or fix your changes from your submission page.</span>'
+				) +
+				cta.html +
+				nr.html
 		)
 	};
 }
@@ -362,4 +421,14 @@ export async function sendRejectedEmail(
 	submissionUrl?: string
 ): Promise<void> {
 	await sendEmail(to, rejectedEmail(prNumber, prUrl, reason, submissionUrl));
+}
+
+export async function sendNewCommentsEmail(
+	to: string,
+	prNumber: number,
+	prUrl: string,
+	items: FeedbackItem[],
+	submissionUrl?: string
+): Promise<void> {
+	await sendEmail(to, newCommentsEmail(prNumber, prUrl, items, submissionUrl));
 }

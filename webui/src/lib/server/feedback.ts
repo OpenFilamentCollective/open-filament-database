@@ -16,6 +16,9 @@
  * - Nothing in a resolved thread counts. Resolving a thread is how a single item is dismissed.
  * - A "reject" comment is the reason for a rejection, not feedback (see `rejectComment`).
  * - The PR author's own comments, slash commands and dismissed reviews never count.
+ *
+ * What the contributor writes back (contributorReplies.ts) is collected separately as
+ * `replies`: the bot's marked reply comments on bot PRs, the author's own comments on fork PRs.
  */
 import {
 	parseTree,
@@ -25,6 +28,7 @@ import {
 	type Node as JsonNode
 } from 'jsonc-parser';
 import { env as privateEnv } from '$env/dynamic/private';
+import { authorLabel } from '$lib/types/feedback';
 import { githubGraphQL, getFileTextAtRef } from '$lib/server/github';
 import { repoPathToEntityPath } from '$lib/server/prBuilder';
 
@@ -36,9 +40,18 @@ import type {
 	FeedbackItem,
 	RejectComment,
 	PrSummary,
-	PrFeedback
+	PrFeedback,
+	ContributorReply
 } from '$lib/types/feedback';
-export type { PrKind, FeedbackLocation, FeedbackItem, RejectComment, PrSummary, PrFeedback };
+export type {
+	PrKind,
+	FeedbackLocation,
+	FeedbackItem,
+	RejectComment,
+	PrSummary,
+	PrFeedback,
+	ContributorReply
+};
 
 // --- Rules ---
 
@@ -65,6 +78,35 @@ function revisionNotice(body: string): 'contributor' | 'maintainer' | null {
 	if (match[1]) return 'contributor';
 	// From before the markers existed: only the wording tells them apart.
 	return match[3] === 'the contributor' ? 'contributor' : 'maintainer';
+}
+
+/**
+ * Mark a contributor's reply posted by the bot (contributorReplies.ts), naming the item it
+ * answers when there is one: `<!-- ofd-reply -->` or `<!-- ofd-reply:c123 -->`. Only trusted
+ * when the PR's own author (the bot, on a bot PR) posted it.
+ */
+export function replyMarker(inReplyTo?: string | null): string {
+	return inReplyTo ? `<!-- ofd-reply:${inReplyTo} -->` : '<!-- ofd-reply -->';
+}
+
+const REPLY_MARKER = /^<!-- ofd-reply(?::([a-z]\d+))? -->\n?/;
+
+/** The reply marker at the start of `body`: `{ inReplyTo }`, or null when there is none. */
+export function parseReplyMarker(body: string): { inReplyTo: string | null } | null {
+	const match = REPLY_MARKER.exec(body.trimStart());
+	return match ? { inReplyTo: match[1] ?? null } : null;
+}
+
+/** The heading the bot puts above a contributor's reply; dropped when showing it to them. */
+export const REPLY_HEADING = '💬 **Reply from the contributor**';
+
+/** A reply's text for the contributor: no marker, heading or quoted context. */
+function replyBody(body: string): string {
+	const lines = cleanBody(body).split('\n');
+	if (lines[0]?.startsWith(REPLY_HEADING)) lines.shift();
+	while (lines.length && lines[0].trim() === '') lines.shift();
+	if (lines[0]?.startsWith('> In reply to ')) lines.shift();
+	return lines.join('\n').trim();
 }
 
 const NOTE = /^[\s>*_~`#-]*notes?\b/i;
@@ -118,9 +160,10 @@ export function cleanBody(body: string): string {
 				const text = inner.replace(/\n$/, '');
 				return text.trim() ? `Suggested change:\n${text}` : 'Suggested change: remove these lines';
 			})
-			// The AI review tags each finding "_(unverified: AI opinion)_"; every surface already
-			// marks automated items as unverified, so the tag is just noise there.
-			.replace(/\s*_\(unverified[^)]*\)_/g, '')
+			// The AI review tags each finding "_(AI opinion)_" (older runs: "_(unverified: AI
+			// opinion)_"). Every surface already says an item is automated, and a returned item
+			// has been checked by the maintainer who sent it back, so the tag is just noise.
+			.replace(/\s*[_*]\((?:unverified\b[^)]*|AI opinion)\)[_*]/gi, '')
 			.replace(/\r\n/g, '\n')
 			.replace(/\n{3,}/g, '\n\n')
 			.trim()
@@ -137,6 +180,8 @@ function excerpt(body: string, max = 200): string {
 export interface RawAuthor {
 	login: string;
 	__typename: string;
+	/** The profile name ("Frida Rosenaa"); users only, and often unset. */
+	name?: string | null;
 }
 
 export interface RawComment {
@@ -200,17 +245,17 @@ query PrFeedback($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
       number title url state merged updatedAt closedAt body
-      author { login __typename }
+      author { login __typename ... on User { name } }
       headRefName headRefOid
       headRepository { name owner { login } }
       maintainerCanModify
       comments(last: ${PAGE}) {
         totalCount
-        nodes { databaseId body url createdAt author { login __typename } }
+        nodes { databaseId body url createdAt author { login __typename ... on User { name } } }
       }
       reviews(last: ${PAGE}) {
         totalCount
-        nodes { databaseId body url createdAt state submittedAt author { login __typename } }
+        nodes { databaseId body url createdAt state submittedAt author { login __typename ... on User { name } } }
       }
       reviewThreads(last: ${PAGE}) {
         totalCount
@@ -219,7 +264,7 @@ query PrFeedback($owner: String!, $repo: String!, $number: Int!) {
           comments(last: ${THREAD_PAGE}) {
             nodes {
               databaseId body url createdAt
-              author { login __typename }
+              author { login __typename ... on User { name } }
               pullRequestReview { databaseId }
               replyTo { databaseId }
               commit { oid }
@@ -240,6 +285,12 @@ function isBot(author: RawAuthor | null): boolean {
 
 function login(author: RawAuthor | null): string {
 	return author?.login ?? 'ghost';
+}
+
+/** The author's profile name, when they set one that says more than the login. */
+function profileName(author: RawAuthor | null): string | undefined {
+	const name = author?.name?.trim();
+	return name && name !== author?.login ? name : undefined;
 }
 
 export function summarizePr(raw: RawPullRequest): PrSummary {
@@ -270,7 +321,21 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 	const pr = summarizePr(raw);
 	const prAuthor = pr.authorIsBot ? null : pr.author;
 	const items: FeedbackItem[] = [];
+	const replies: ContributorReply[] = [];
 	let rejectComment: RejectComment | null = null;
+
+	/**
+	 * A comment the contributor wrote back: on a bot PR, the bot's marked reply; on a fork PR,
+	 * the author's own comment (marked when sent from the reply box). Commands and the editor's
+	 * push notices are not replies.
+	 */
+	const asReply = (c: RawComment): { inReplyTo: string | null } | null => {
+		if (login(c.author) !== pr.author || c.body.trim() === '') return null;
+		const marker = parseReplyMarker(c.body);
+		if (marker) return marker;
+		if (pr.kind !== 'fork' || pr.authorIsBot || COMMAND.test(c.body)) return null;
+		return { inReplyTo: null };
+	};
 
 	/** A human comment that may be shown, after the note/command/author rules. */
 	const humanEligible = (c: RawComment): boolean =>
@@ -302,6 +367,17 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 				revisedAt = c.createdAt;
 			continue;
 		}
+		const reply = asReply(c);
+		if (reply) {
+			replies.push({
+				id: `c${c.databaseId}`,
+				body: replyBody(c.body),
+				url: c.url,
+				createdAt: c.createdAt,
+				inReplyTo: reply.inReplyTo
+			});
+			continue;
+		}
 		if (considerReject(c)) continue;
 		if (!humanEligible(c)) continue;
 		items.push({
@@ -309,6 +385,7 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 			kind: 'comment',
 			source: 'maintainer',
 			author: login(c.author),
+			authorName: profileName(c.author),
 			body: cleanBody(c.body),
 			url: c.url,
 			createdAt: c.createdAt,
@@ -335,6 +412,7 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 			kind: 'review',
 			source: 'maintainer',
 			author: login(r.author),
+			authorName: profileName(r.author),
 			body: cleanBody(r.body),
 			url: r.url,
 			createdAt: r.submittedAt ?? r.createdAt,
@@ -347,7 +425,23 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 	for (const thread of raw.reviewThreads.nodes) {
 		if (thread.isResolved) continue;
 		const byId = new Map(thread.comments.nodes.map((c) => [c.databaseId, c]));
+		const root = thread.comments.nodes.find((c) => !c.replyTo) ?? thread.comments.nodes[0];
+		const threadId = root ? `t${root.databaseId}` : undefined;
 		for (const c of thread.comments.nodes) {
+			// In a thread, only an answer counts as a reply: a fork author's own inline notes on
+			// their changes (revision.ts) start threads of their own.
+			const reply = c.replyTo || parseReplyMarker(c.body) ? asReply(c) : null;
+			if (reply) {
+				replies.push({
+					id: `t${c.databaseId}`,
+					body: replyBody(c.body),
+					url: c.url,
+					createdAt: c.createdAt,
+					inReplyTo: reply.inReplyTo ?? (c.replyTo ? `t${c.replyTo.databaseId}` : null),
+					thread: threadId
+				});
+				continue;
+			}
 			const fromLatestAi =
 				isBot(c.author) &&
 				login(c.author) === AI_REVIEW_LOGIN &&
@@ -364,6 +458,7 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 				kind: 'inline',
 				source: fromLatestAi ? 'ai' : 'maintainer',
 				author: login(c.author),
+				authorName: profileName(c.author),
 				body: cleanBody(c.body),
 				url: c.url,
 				createdAt: c.createdAt,
@@ -378,7 +473,8 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 					entityType: null,
 					pointer: null,
 					label: null
-				}
+				},
+				thread: threadId
 			});
 		}
 	}
@@ -389,7 +485,36 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 		raw.reviewThreads.totalCount > raw.reviewThreads.nodes.length;
 
 	items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-	return { pr, items, rejectComment, truncated, revisedAt };
+	replies.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	return { pr, items, rejectComment, truncated, revisedAt, replies };
+}
+
+// --- Waiting on the contributor ---
+
+/**
+ * Whether `reply` answers `item`: it was written later, and either names the item, is in the
+ * item's review thread, or is a general reply and the item is general feedback too.
+ */
+function answers(
+	reply: ContributorReply,
+	item: Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread'>
+): boolean {
+	if (reply.createdAt <= item.createdAt) return false;
+	if (reply.inReplyTo === item.id) return true;
+	if (item.thread && reply.thread === item.thread) return true;
+	return !reply.inReplyTo && !reply.thread && item.kind !== 'inline';
+}
+
+/**
+ * The feedback still waiting for the contributor: newer than the last fix they sent, and not
+ * answered by a reply since. After that it is back with the reviewer.
+ */
+export function awaitingContributor<
+	T extends Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread'>
+>(items: T[], revisedAt: string | null, replies: ContributorReply[] = []): T[] {
+	return items.filter(
+		(item) => (!revisedAt || item.createdAt > revisedAt) && !replies.some((r) => answers(r, item))
+	);
 }
 
 // --- Line → JSON pointer ---
@@ -567,7 +692,7 @@ export function feedbackToText(items: FeedbackItem[]): string {
 			const where = item.location
 				? `${item.location.entityPath ?? item.location.repoPath}${item.location.label ? ` (${item.location.label})` : ''}`
 				: 'General';
-			const who = item.source === 'ai' ? 'Automated review' : item.author;
+			const who = item.source === 'ai' ? 'Automated review' : authorLabel(item);
 			return `${i + 1}. ${where}, from ${who}:\n${item.body}`;
 		})
 		.join('\n\n');

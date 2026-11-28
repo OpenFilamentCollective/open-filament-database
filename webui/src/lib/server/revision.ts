@@ -59,6 +59,7 @@ import {
 import type { PrOutcome } from '$lib/server/prOutcomes';
 import type { SubmissionRecord } from '$lib/server/submissionStore';
 import { sameEmail } from '$lib/utils/email';
+import { quiet } from '$lib/server/contributorReplies';
 
 // --- Access ---
 
@@ -80,6 +81,8 @@ export interface ReviseAccess {
 	/** The signed-in GitHub user, if any. */
 	login?: string;
 	isMaintainer: boolean;
+	/** The visitor made this submission, whatever state it is in now. */
+	isSubmitter: boolean;
 }
 
 interface Viewer {
@@ -140,7 +143,11 @@ export async function checkReviseAccess(
 			isMaintainer = false;
 		}
 	}
-	const base = { kind, login, isMaintainer };
+	// The submitter: the same SimplyPrint account for a bot PR, the author for a fork PR.
+	const isSubmitter =
+		(kind === 'bot' && sameEmail(record?.email, v.simplyprint?.email)) ||
+		(kind === 'fork' && !!login && login.toLowerCase() === pr.author.toLowerCase());
+	const base = { kind, login, isMaintainer, isSubmitter };
 	const deny = (reason: string, signIn?: ReviseAccess['signIn']): ReviseAccess => ({
 		...base,
 		allowed: false,
@@ -168,14 +175,11 @@ export async function checkReviseAccess(
 	}
 
 	// The submitter.
-	if (
-		kind === 'bot' &&
-		sameEmail(record?.email, v.simplyprint?.email)
-	) {
+	if (kind === 'bot' && isSubmitter) {
 		if (!isAnonBotEnabled()) return deny('The submission bot is not configured on this server.');
 		return { ...base, allowed: true, as: 'submitter', via: 'bot', mode };
 	}
-	if (kind === 'fork' && login && login.toLowerCase() === pr.author.toLowerCase()) {
+	if (kind === 'fork' && isSubmitter) {
 		if (mode === 'amend' && !pr.head_owner)
 			return deny('The fork this pull request came from was deleted.');
 		return { ...base, allowed: true, as: 'submitter', via: 'user-token', mode };
@@ -487,11 +491,6 @@ export function sanitizeNotes(raw: unknown): FieldNote[] {
 			pointer: n.pointer,
 			text: n.text.trim().slice(0, 2000)
 		}));
-}
-
-/** Stop a contributor's text from pinging people. */
-function quiet(text: string): string {
-	return text.replace(/@(?=[A-Za-z0-9-])/g, '@\u200b');
 }
 
 /** "night saphire · name" for a note. */

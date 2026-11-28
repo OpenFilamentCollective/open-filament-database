@@ -6,7 +6,10 @@
  * - URL: https://your-domain.com/api/webhooks/github
  * - Content type: application/json
  * - Secret: (matches GITHUB_WEBHOOK_SECRET)
- * - Events: Pull requests, Pull request reviews
+ * - Events: Pull requests, Pull request reviews, Issue comments
+ *
+ * A new comment or review from a person emails the contributor (batched, see
+ * commentNotifications.ts) so they can answer from the web editor without a GitHub account.
  *
  * Closing a web-editor PR without merging is classified by closeOutcome.ts as returned
  * (feedback goes back to the contributor), rejected or plainly closed.
@@ -25,6 +28,12 @@ import { handleWebEditorClose } from '$lib/server/closeOutcome';
 import { setOutcome } from '$lib/server/prOutcomes';
 import { getReadToken, submissionUrl, webuiUrl } from '$lib/server/readToken';
 import { env as privateEnv } from '$env/dynamic/private';
+import {
+	cancelCommentEmail,
+	markNotified,
+	newestAt,
+	scheduleCommentEmail
+} from '$lib/server/commentNotifications';
 
 /**
  * How long to wait after a close before reading the PR's comments. GitHub's "Close with
@@ -51,7 +60,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	// 3. Parse event
 	const event = request.headers.get('x-github-event');
-	if (event !== 'pull_request' && event !== 'pull_request_review') {
+	if (event !== 'pull_request' && event !== 'pull_request_review' && event !== 'issue_comment') {
 		return json({ ok: true });
 	}
 
@@ -62,14 +71,37 @@ export const POST: RequestHandler = async ({ request }) => {
 		return json({ error: 'Invalid JSON' }, { status: 400 });
 	}
 
-	// Handle pull_request_review events (changes requested)
+	// A conversation comment on a PR (issue_comment also fires for plain issues).
+	if (event === 'issue_comment') {
+		const issue = payload.issue;
+		if (!issue?.pull_request || !issue.number) return json({ ok: true });
+		invalidateFeedback(issue.number);
+		if (payload.action !== 'created' || payload.comment?.user?.type === 'Bot') {
+			return json({ ok: true });
+		}
+		const uuid = lookupUuid(issue);
+		if (!uuid) return json({ ok: true });
+		scheduleCommentEmail(issue.number, issue.pull_request.html_url || issue.html_url || '', uuid);
+		return json({ ok: true, uuid, event: 'comment' });
+	}
+
+	// Handle pull_request_review events (changes requested, or any other submitted review)
 	if (event === 'pull_request_review') {
 		const review = payload.review;
 		const pr = payload.pull_request;
 		if (pr?.number) invalidateFeedback(pr.number);
 
-		if (!review || !pr || review.state !== 'changes_requested') {
-			return json({ ok: true });
+		if (!review || !pr) return json({ ok: true });
+
+		if (review.state !== 'changes_requested') {
+			// A comment-only (or approving) review, inline replies included: the comment email.
+			if (payload.action !== 'submitted' || review.user?.type === 'Bot') {
+				return json({ ok: true });
+			}
+			const uuid = lookupUuid(pr);
+			if (!uuid) return json({ ok: true });
+			scheduleCommentEmail(pr.number, pr.html_url || pr._links?.html?.href || '', uuid);
+			return json({ ok: true, uuid, event: 'comment' });
 		}
 
 		const uuid = lookupUuid(pr);
@@ -102,6 +134,8 @@ export const POST: RequestHandler = async ({ request }) => {
 				console.warn(`[Webhook] Could not collect feedback for #${pr.number}:`, err.message);
 			}
 			console.log(`[Webhook] Sending changes_requested email to ${crEmail} for PR #${pr.number}`);
+			// This email lists every comment, so a pending comment email would only repeat them.
+			cancelCommentEmail(pr.number);
 			await sendChangesRequestedEmail(
 				crEmail,
 				pr.number,
@@ -110,6 +144,8 @@ export const POST: RequestHandler = async ({ request }) => {
 				items,
 				webuiUrl() ? submissionUrl(pr.number) : undefined
 			);
+			const newest = newestAt(items);
+			if (newest) await markNotified(pr.number, newest);
 		})().catch((err: any) => console.error('[Webhook] Failed to send changes_requested email:', err?.message ?? err));
 
 		return json({ ok: true, uuid, event: 'changes_requested' });

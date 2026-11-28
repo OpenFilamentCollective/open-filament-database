@@ -12,6 +12,7 @@ import {
 	loadSubmissionContext,
 	parsePrNumber,
 	publicAccess,
+	replyAccess,
 	submissionStatus
 } from '$lib/server/submissionContext';
 
@@ -28,7 +29,13 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 
 		return json({
 			pr: feedback.pr,
-			status: submissionStatus(ctx.pr, ctx.outcome, feedback.items, feedback.revisedAt),
+			status: submissionStatus(
+				ctx.pr,
+				ctx.outcome,
+				feedback.items,
+				feedback.revisedAt,
+				feedback.replies
+			),
 			outcome: ctx.outcome
 				? {
 						outcome: ctx.outcome.outcome,
@@ -40,7 +47,9 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 			items: feedback.items,
 			truncated: feedback.truncated,
 			revisedAt: feedback.revisedAt,
-			access: publicAccess(ctx.access)
+			replies: feedback.replies,
+			access: publicAccess(ctx.access),
+			reply: replyAccess(ctx)
 		});
 	} catch (err) {
 		if (err instanceof ContextError) return json({ error: err.message }, { status: err.status });
