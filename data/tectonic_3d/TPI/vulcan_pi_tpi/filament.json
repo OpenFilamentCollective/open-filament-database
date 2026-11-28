@@ -3,5 +3,9 @@
   "id": "vulcan_pi_tpi",
   "name": "Vulcan Pi TPI",
   "diameter_tolerance": 0.02,
-  "density": 1.24
+  "density": 1.24,
+  "min_print_temperature": 390,
+  "max_print_temperature": 410,
+  "min_bed_temperature": 120,
+  "max_bed_temperature": 160
 }

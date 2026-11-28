@@ -3,5 +3,9 @@
   "id": "nylonpower_glass_fibre",
   "name": "PA6 NylonPower Glass Fibre",
   "diameter_tolerance": 0.05,
-  "density": 1
+  "density": 1,
+  "min_print_temperature": 250,
+  "max_print_temperature": 265,
+  "min_bed_temperature": 60,
+  "max_bed_temperature": 70
 }

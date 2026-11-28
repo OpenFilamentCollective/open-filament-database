@@ -4,5 +4,7 @@
   "name": "Premium PLA",
   "diameter_tolerance": 0.02,
   "density": 1.19,
-  "max_dry_temperature": 55
+  "max_dry_temperature": 55,
+  "min_print_temperature": 200,
+  "max_print_temperature": 215
 }

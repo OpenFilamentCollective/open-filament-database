@@ -3,5 +3,9 @@
   "id": "anasa_tpc",
   "name": "Anasa Tpc",
   "diameter_tolerance": 0.02,
-  "density": 1.24
+  "density": 1.24,
+  "min_print_temperature": 260,
+  "max_print_temperature": 280,
+  "min_bed_temperature": 40,
+  "max_bed_temperature": 60
 }

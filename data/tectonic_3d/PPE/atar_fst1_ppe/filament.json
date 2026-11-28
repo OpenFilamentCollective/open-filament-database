@@ -3,5 +3,9 @@
   "id": "atar_fst1_ppe",
   "name": "Atar FST1 PPE",
   "diameter_tolerance": 0.02,
-  "density": 1.11
+  "density": 1.11,
+  "min_print_temperature": 290,
+  "max_print_temperature": 310,
+  "min_bed_temperature": 140,
+  "max_bed_temperature": 160
 }

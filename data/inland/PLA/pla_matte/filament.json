@@ -3,5 +3,7 @@
   "id": "pla_matte",
   "name": "PLA Matte",
   "diameter_tolerance": 0.02,
-  "density": 1.19
+  "density": 1.19,
+  "min_print_temperature": 190,
+  "max_print_temperature": 220
 }
