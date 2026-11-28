@@ -52,7 +52,11 @@ export function formatReply(text: string, replyTo?: FeedbackItem | null): string
 		const who = replyTo.source === 'ai' ? 'the automated review' : replyTo.author;
 		const excerpt = replyTo.body.replace(/\s+/g, ' ').trim();
 		const short = excerpt.length > 160 ? `${excerpt.slice(0, 159)}…` : excerpt;
-		lines.push(`> In reply to [${quiet(who)}](${replyTo.url}): ${quiet(short)}`, '');
+		// The reviewer's text may hold a lone `<!--`, which would hide everything after it.
+		lines.push(
+			`> In reply to [${quiet(who)}](${replyTo.url}): ${quiet(stripCommentDelimiters(short))}`,
+			''
+		);
 	}
 	lines.push(text);
 	return lines.join('\n');
@@ -70,7 +74,11 @@ export async function postReply(opts: {
 	if (!owner || !repo)
 		throw new Error('GITHUB_UPSTREAM_OWNER / GITHUB_UPSTREAM_REPO are not configured');
 	const body = formatReply(opts.text, opts.replyTo);
-	const inline = opts.replyTo?.kind === 'inline' ? Number(opts.replyTo.id.slice(1)) : null;
+	// GitHub takes thread replies only on a thread's first comment, so an answer to a follow-up
+	// goes to its thread root; the marker still names the item it answers.
+	const replyTo = opts.replyTo;
+	const inline =
+		replyTo?.kind === 'inline' ? Number((replyTo.thread ?? replyTo.id).slice(1)) : null;
 	if (inline !== null && Number.isInteger(inline)) {
 		await replyToReviewComment(opts.token, owner, repo, opts.prNumber, inline, body);
 	} else {

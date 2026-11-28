@@ -21,6 +21,7 @@ import { setOutcome, type PrOutcome, type PrOutcomeKind } from '$lib/server/prOu
 import { getEmailByUuidFromDb, updateStatus } from '$lib/server/submissionStore';
 import { sendClosedEmail, sendRejectedEmail, sendReturnedEmail } from '$lib/server/email';
 import { sendWebhook } from '$lib/server/webhooks';
+import { markNotified, newestAt } from '$lib/server/commentNotifications';
 import { upsertMarkedComment } from '$lib/server/github';
 import { getReadToken, submissionUrl, webuiUrl } from '$lib/server/readToken';
 
@@ -195,9 +196,21 @@ export async function handleWebEditorClose(
 					: outcome === 'rejected'
 						? sendRejectedEmail(email, pr.number, pr.html_url, reason, fixUrl)
 						: sendClosedEmail(email, pr.number, pr.html_url, fixUrl);
-			await send.catch((err: any) =>
-				console.error(`[Close] Email for #${pr.number} failed:`, err?.message ?? err)
+			const sent = await send.then(
+				() => true,
+				(err: any) => {
+					console.error(`[Close] Email for #${pr.number} failed:`, err?.message ?? err);
+					return false;
+				}
 			);
+			// A returned submission still gets comment emails (commentNotifications.ts); this
+			// email already listed these items, so those only name what comes after.
+			const newest = newestAt(items);
+			if (sent && outcome === 'returned' && newest) {
+				await markNotified(pr.number, newest).catch((err: any) =>
+					console.error(`[Close] Could not record the email for #${pr.number}:`, err?.message ?? err)
+				);
+			}
 		}
 
 		console.log(

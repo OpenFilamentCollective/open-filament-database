@@ -104,6 +104,12 @@ describe('formatReply', () => {
 		);
 	});
 
+	it("can't be hidden by a lone <!-- in the reviewer's text", () => {
+		const body = formatReply('My answer.', item({ body: 'Check this <!-- TODO later' }));
+		expect(body.split('\n').find((l) => l.startsWith('> In reply to'))).not.toContain('<!--');
+		expect(body.endsWith('My answer.')).toBe(true);
+	});
+
 	it('needs no quote inside a review thread', () => {
 		const body = formatReply('Yes.', item({ id: 't7', kind: 'inline' }));
 		expect(parseReplyMarker(body)).toEqual({ inReplyTo: 't7' });
@@ -128,6 +134,19 @@ describe('postReply', () => {
 			expect.stringContaining('Yes.')
 		);
 		expect(mocks.createIssueComment).not.toHaveBeenCalled();
+	});
+
+	it('answers a follow-up in its thread root, naming the follow-up', async () => {
+		// GitHub only takes replies on a thread's first comment.
+		await postReply({
+			token: 't',
+			prNumber: 5,
+			text: 'It is the brand name.',
+			replyTo: item({ id: 't12', kind: 'inline', thread: 't10' })
+		});
+		const call = mocks.replyToReviewComment.mock.calls[0] as unknown[];
+		expect(call[4]).toBe(10);
+		expect(parseReplyMarker(call[5] as string)).toEqual({ inReplyTo: 't12' });
 	});
 
 	it('posts anything else as a conversation comment', async () => {

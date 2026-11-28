@@ -19,9 +19,18 @@ import { awaitingContributor, getPrFeedback, invalidateFeedback } from '$lib/ser
 import { getEmailByUuidFromDb } from '$lib/server/submissionStore';
 import { getReadToken, submissionUrl, webuiUrl } from '$lib/server/readToken';
 import { sendNewCommentsEmail } from '$lib/server/email';
+import { getOutcome } from '$lib/server/prOutcomes';
 import type { FeedbackItem } from '$lib/types/feedback';
 
 const notifiedAt = new Map<number, string>();
+
+/**
+ * A timestamp as milliseconds. GitHub's `createdAt` has no milliseconds (`…:05Z`) and Postgres
+ * gives them back (`…:05.000Z`), so these are never compared as strings.
+ */
+function ms(at: string): number {
+	return Date.parse(at);
+}
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 function delayMs(): number {
@@ -49,7 +58,7 @@ export async function getNotifiedAt(prNumber: number): Promise<string | null> {
 /** Record that the contributor has been emailed about every comment up to `at`. */
 export async function markNotified(prNumber: number, at: string): Promise<void> {
 	const previous = notifiedAt.get(prNumber);
-	if (previous && previous >= at) return;
+	if (previous && ms(previous) >= ms(at)) return;
 	notifiedAt.set(prNumber, at);
 	const pool = getPool();
 	if (!pool) return;
@@ -64,7 +73,7 @@ export async function markNotified(prNumber: number, at: string): Promise<void> 
 /** The newest `createdAt` of `items`, or null for none. */
 export function newestAt(items: { createdAt: string }[]): string | null {
 	return items.reduce<string | null>(
-		(max, i) => (!max || i.createdAt > max ? i.createdAt : max),
+		(max, i) => (!max || ms(i.createdAt) > ms(max) ? i.createdAt : max),
 		null
 	);
 }
@@ -77,11 +86,15 @@ export function itemsToNotify(
 	since: string | null
 ): FeedbackItem[] {
 	return awaitingContributor(items, revisedAt, replies).filter(
-		(item) => item.source !== 'ai' && (!since || item.createdAt > since)
+		(item) => item.source !== 'ai' && (!since || ms(item.createdAt) > ms(since))
 	);
 }
 
-/** Email the contributor about new comments on an open PR now. Never throws. */
+/**
+ * Email the contributor about new comments now, while the submission is in play: the PR is open,
+ * or it was returned and not resubmitted (they can still reply, submissionContext.ts
+ * `replyAccess`). Never throws.
+ */
 export async function notifyNewComments(
 	prNumber: number,
 	prUrl: string,
@@ -94,8 +107,7 @@ export async function notifyNewComments(
 		if (!token) return 'nothing';
 		invalidateFeedback(prNumber);
 		const feedback = await getPrFeedback(prNumber, token);
-		// A close has emails of its own (closeOutcome.ts).
-		if (!feedback || feedback.pr.state !== 'open') return 'nothing';
+		if (!feedback || !(await inPlay(prNumber, feedback.pr))) return 'nothing';
 		const since = await getNotifiedAt(prNumber);
 		const items = itemsToNotify(feedback.items, feedback.revisedAt, feedback.replies, since);
 		if (items.length === 0) return 'nothing';
@@ -115,6 +127,17 @@ export async function notifyNewComments(
 		);
 		return 'nothing';
 	}
+}
+
+/**
+ * Whether comments on the PR still reach the contributor. A close sends emails of its own
+ * (closeOutcome.ts); after that, only a returned submission is still being worked on.
+ */
+async function inPlay(prNumber: number, pr: { state: string; merged: boolean }): Promise<boolean> {
+	if (pr.state === 'open') return true;
+	if (pr.merged) return false;
+	const outcome = await getOutcome(prNumber);
+	return outcome?.outcome === 'returned' && !outcome.supersededBy;
 }
 
 /** Email about new comments once the PR has been quiet for a while (see the module comment). */

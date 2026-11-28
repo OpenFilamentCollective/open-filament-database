@@ -61,12 +61,12 @@ describe('submissionStatus', () => {
 		).toBe('open');
 	});
 
-	it('a general reply answers general feedback, not inline comments', () => {
+	it('a general reply (a question, or a fork author\'s own comment) answers nothing', () => {
 		const general = item('2026-11-01T00:00:00Z');
 		const inline = item('2026-11-01T00:00:00Z', { id: 't30', kind: 'inline', thread: 't30' });
-		const answer = reply('2026-11-02T00:00:00Z');
-		expect(submissionStatus(open, undefined, [general], null, [answer])).toBe('open');
-		expect(submissionStatus(open, undefined, [general, inline], null, [answer])).toBe('feedback');
+		const question = reply('2026-11-02T00:00:00Z');
+		expect(submissionStatus(open, undefined, [general], null, [question])).toBe('feedback');
+		expect(submissionStatus(open, undefined, [general, inline], null, [question])).toBe('feedback');
 	});
 
 	it('closed PRs follow their outcome', () => {

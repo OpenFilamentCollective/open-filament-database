@@ -276,6 +276,20 @@ describe('POST /api/webhooks/github', () => {
 		expect(mocks.markNotified).toHaveBeenCalledWith(827, '2026-11-02T10:00:00Z');
 	});
 
+	it('an edited or dismissed changes-requested review does not email again', async () => {
+		const { pull_request } = prPayload('submitted', {});
+		for (const action of ['edited', 'dismissed']) {
+			await call('pull_request_review', {
+				action,
+				review: { state: 'changes_requested', body: 'A few things (typo fixed)' },
+				pull_request
+			});
+		}
+		await vi.runAllTimersAsync();
+		expect(mocks.updateStatus).not.toHaveBeenCalled();
+		expect(mocks.sendChangesRequestedEmail).not.toHaveBeenCalled();
+	});
+
 	it('a comment-only review from a person schedules the comment email', async () => {
 		const { pull_request } = prPayload('submitted', {});
 		const res = await call('pull_request_review', {

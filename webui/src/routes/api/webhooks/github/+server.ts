@@ -104,6 +104,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			return json({ ok: true, uuid, event: 'comment' });
 		}
 
+		// Only a newly submitted review: editing or dismissing one must not email again.
+		if (payload.action !== 'submitted') return json({ ok: true });
+
 		const uuid = lookupUuid(pr);
 		if (!uuid) {
 			return json({ ok: true });

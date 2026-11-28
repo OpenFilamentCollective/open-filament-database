@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
 	getPrFeedback: vi.fn(),
 	invalidateFeedback: vi.fn(),
 	getEmailByUuidFromDb: vi.fn(async (): Promise<string | undefined> => 'maker@example.com'),
-	sendNewCommentsEmail: vi.fn(async () => {})
+	sendNewCommentsEmail: vi.fn(async () => {}),
+	getOutcome: vi.fn(async (): Promise<any> => undefined)
 }));
 
 vi.mock('$env/dynamic/private', () => ({ env: { OFD_COMMENT_EMAIL_DELAY_MS: '1000' } }));
@@ -29,6 +30,7 @@ vi.mock('$lib/server/readToken', () => ({
 	submissionUrl: (n: number) => `https://editor.example/submissions/${n}`
 }));
 vi.mock('$lib/server/email', () => ({ sendNewCommentsEmail: mocks.sendNewCommentsEmail }));
+vi.mock('$lib/server/prOutcomes', () => ({ getOutcome: mocks.getOutcome }));
 import {
 	itemsToNotify,
 	notifyNewComments,
@@ -58,6 +60,7 @@ const feedback = (items: FeedbackItem[], over: object = {}) => ({
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.getEmailByUuidFromDb.mockResolvedValue('maker@example.com');
+	mocks.getOutcome.mockResolvedValue(undefined);
 });
 
 describe('itemsToNotify', () => {
@@ -76,7 +79,32 @@ describe('itemsToNotify', () => {
 	});
 });
 
+describe('timestamps', () => {
+	it("compares as times, so Postgres's milliseconds don't re-send the last comment", () => {
+		const emailed = item('2026-11-28T10:00:05Z');
+		expect(itemsToNotify([emailed], null, [], '2026-11-28T10:00:05.000Z')).toEqual([]);
+		const later = item('2026-11-28T10:00:06Z');
+		expect(itemsToNotify([emailed, later], null, [], '2026-11-28T10:00:05.000Z')).toEqual([later]);
+	});
+});
+
 describe('notifyNewComments', () => {
+	it('still emails a returned submission, but not a resubmitted or merged one', async () => {
+		const closed = (over: object = {}) =>
+			feedback([item('2026-11-12T00:00:00Z')], { pr: { state: 'closed', merged: false, ...over } });
+		mocks.getPrFeedback.mockResolvedValue(closed());
+		mocks.getOutcome.mockResolvedValue({ outcome: 'returned' });
+		expect(await notifyNewComments(802, '', 'uuid')).toBe('sent');
+
+		mocks.getPrFeedback.mockResolvedValue(closed());
+		mocks.getOutcome.mockResolvedValue({ outcome: 'returned', supersededBy: 900 });
+		expect(await notifyNewComments(803, '', 'uuid')).toBe('nothing');
+
+		mocks.getPrFeedback.mockResolvedValue(closed({ merged: true }));
+		expect(await notifyNewComments(804, '', 'uuid')).toBe('nothing');
+		expect(mocks.sendNewCommentsEmail).toHaveBeenCalledTimes(1);
+	});
+
 	it('emails new comments once, linking the reply box', async () => {
 		const first = item('2026-11-10T00:00:00Z');
 		mocks.getPrFeedback.mockResolvedValue(feedback([first]));

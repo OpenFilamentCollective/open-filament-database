@@ -39,20 +39,28 @@
 	let openError = $state<string | null>(null);
 	let confirmDiscard = $state(false);
 
+	/** Set when a refresh after a reply failed, so a sent reply that isn't shown is explained. */
+	let refreshFailed = $state(false);
+
 	/** `quiet`: refresh in place (after a reply) instead of showing the loading state. */
 	async function fetchInfo({ quiet = false }: { quiet?: boolean } = {}) {
 		if (!quiet) loading = true;
 		loadError = null;
+		let failed: string | null = null;
 		try {
 			const res = await fetch(`/api/submissions/${data.prNumber}`);
 			const body = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				if (!quiet) loadError = body.error || `Failed to load #${data.prNumber}`;
-			} else info = body as SubmissionFeedbackResponse;
+			if (!res.ok) failed = body.error || `Failed to load #${data.prNumber}`;
+			else info = body as SubmissionFeedbackResponse;
 		} catch {
-			if (!quiet) loadError = 'Could not reach the server.';
+			failed = 'Could not reach the server.';
 		} finally {
 			loading = false;
+		}
+		if (quiet) refreshFailed = failed !== null;
+		else {
+			loadError = failed;
+			if (!failed) refreshFailed = false;
 		}
 	}
 
@@ -588,3 +596,20 @@
 		{/if}
 	{/if}
 </div>
+
+{#if refreshFailed}
+	<div
+		role="status"
+		class="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-lg items-center gap-3 rounded-md border border-warning-border bg-warning-surface p-3 text-sm text-warning-foreground shadow-lg"
+	>
+		<span class="flex-1"
+			>Your reply was sent, but this page couldn't refresh to show it. Reload to see it; there's no
+			need to send it again.</span
+		>
+		<button
+			type="button"
+			class="cursor-pointer font-medium underline"
+			onclick={() => fetchInfo({ quiet: true })}>Retry</button
+		>
+	</div>
+{/if}

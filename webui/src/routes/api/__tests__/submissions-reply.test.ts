@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
 	postReply: vi.fn(async () => {}),
 	getInstallationToken: vi.fn(async () => 'app-token'),
 	getGitHubToken: vi.fn((): string | undefined => 'user-token'),
-	checkRateLimit: vi.fn(() => ({ allowed: true }) as { allowed: boolean; retryAfterMs?: number }),
+	refund: vi.fn(),
+	takeRateLimits: vi.fn((): any => ({ allowed: true, refund: mocks.refund })),
 	previewFor: vi.fn(() => null as unknown)
 }));
 
@@ -36,7 +37,7 @@ vi.mock('$lib/server/contributorReplies', async (importOriginal) => ({
 }));
 vi.mock('$lib/server/githubApp', () => ({ getInstallationToken: mocks.getInstallationToken }));
 vi.mock('$lib/server/auth', () => ({ getGitHubToken: mocks.getGitHubToken }));
-vi.mock('$lib/server/rateLimit', () => ({ checkRateLimit: mocks.checkRateLimit }));
+vi.mock('$lib/server/rateLimit', () => ({ takeRateLimits: mocks.takeRateLimits }));
 vi.mock('$lib/server/devFixtures', () => ({ previewFor: mocks.previewFor }));
 vi.mock('@sveltejs/kit', () => ({
 	json: (data: any, init?: { status?: number }) => ({ status: init?.status ?? 200, body: data })
@@ -66,7 +67,8 @@ function call(body: unknown) {
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.loadSubmissionContext.mockResolvedValue(context());
-	mocks.checkRateLimit.mockReturnValue({ allowed: true });
+	mocks.takeRateLimits.mockReturnValue({ allowed: true, refund: mocks.refund });
+	mocks.refund.mockClear();
 	mocks.previewFor.mockReturnValue(null);
 });
 
@@ -137,11 +139,20 @@ describe('POST /api/submissions/[pr]/reply', () => {
 		expect((await call({ text: 'x'.repeat(4001) })).status).toBe(400);
 		expect((await call({ text: 'Hi', replyTo: 5 })).status).toBe(400);
 
-		mocks.checkRateLimit.mockReturnValue({ allowed: false, retryAfterMs: 1000 });
+		mocks.takeRateLimits.mockReturnValue({ allowed: false, retryAfterMs: 1000 });
 		expect((await call({ text: 'Hi' })).status).toBe(429);
+		mocks.takeRateLimits.mockReturnValue({ allowed: true, refund: mocks.refund });
 
 		mocks.previewFor.mockReturnValue({});
 		expect((await call({ text: 'Hi' })).status).toBe(403);
 		expect(mocks.postReply).not.toHaveBeenCalled();
+	});
+
+	it('gives the rate-limit slots back when nothing was posted', async () => {
+		mocks.postReply.mockRejectedValueOnce(new Error('GitHub is down'));
+		expect((await call({ text: 'Hi' })).status).toBe(502);
+		expect(mocks.refund).toHaveBeenCalledTimes(1);
+		expect((await call({ text: 'Hi' })).status).toBe(200);
+		expect(mocks.refund).toHaveBeenCalledTimes(1);
 	});
 });

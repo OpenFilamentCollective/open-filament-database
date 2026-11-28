@@ -8,7 +8,7 @@
  */
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { checkRateLimit } from '$lib/server/rateLimit';
+import { takeRateLimits } from '$lib/server/rateLimit';
 import { previewFor } from '$lib/server/devFixtures';
 import { getPrFeedback, invalidateFeedback } from '$lib/server/feedback';
 import { getInstallationToken } from '$lib/server/githubApp';
@@ -83,19 +83,26 @@ export const POST: RequestHandler = async ({ params, request, cookies, getClient
 			}
 		}
 
-		const ip = checkRateLimit(`reply-ip:${getClientAddress()}`, PER_IP_PER_HOUR);
-		if (!ip.allowed) return tooMany(ip.retryAfterMs);
-		const pr = checkRateLimit(`reply-pr:${prNumber}`, PER_PR_PER_HOUR);
-		if (!pr.allowed) return tooMany(pr.retryAfterMs);
+		// Both limits are checked before either is used, and given back when nothing is posted.
+		const slot = takeRateLimits([
+			{ key: `reply-ip:${getClientAddress()}`, limit: PER_IP_PER_HOUR },
+			{ key: `reply-pr:${prNumber}`, limit: PER_PR_PER_HOUR }
+		]);
+		if (!slot.allowed) return tooMany(slot.retryAfterMs);
 
-		// The bot posts on a bot PR; a fork PR's author posts as themselves.
-		const token =
-			ctx.access.kind === 'bot' ? await getInstallationToken() : getGitHubToken(cookies);
-		if (!token) {
-			return json({ error: 'GitHub sign-in expired. Please sign in again.' }, { status: 401 });
+		try {
+			// The bot posts on a bot PR; a fork PR's author posts as themselves.
+			const token =
+				ctx.access.kind === 'bot' ? await getInstallationToken() : getGitHubToken(cookies);
+			if (!token) {
+				slot.refund();
+				return json({ error: 'GitHub sign-in expired. Please sign in again.' }, { status: 401 });
+			}
+			await postReply({ token, prNumber, text: reply.text, replyTo });
+		} catch (err) {
+			slot.refund();
+			throw err;
 		}
-
-		await postReply({ token, prNumber, text: reply.text, replyTo });
 		invalidateFeedback(prNumber);
 		return json({ ok: true, censored: reply.censored });
 	} catch (err) {

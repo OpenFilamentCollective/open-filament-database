@@ -492,8 +492,9 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 // --- Waiting on the contributor ---
 
 /**
- * Whether `reply` answers `item`: it was written later, and either names the item, is in the
- * item's review thread, or is a general reply and the item is general feedback too.
+ * Whether `reply` answers `item`: it was written later, and either names the item or is in the
+ * item's review thread. A general reply (a question from the reply box, or a fork author's own
+ * comment) answers nothing: it doesn't say which feedback it is about.
  */
 function answers(
 	reply: ContributorReply,
@@ -501,8 +502,7 @@ function answers(
 ): boolean {
 	if (reply.createdAt <= item.createdAt) return false;
 	if (reply.inReplyTo === item.id) return true;
-	if (item.thread && reply.thread === item.thread) return true;
-	return !reply.inReplyTo && !reply.thread && item.kind !== 'inline';
+	return !!item.thread && reply.thread === item.thread;
 }
 
 /**

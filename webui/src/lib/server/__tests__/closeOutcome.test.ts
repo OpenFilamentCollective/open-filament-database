@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
 	sendClosedEmail: vi.fn(async () => {}),
 	sendWebhook: vi.fn(async () => {}),
 	upsertMarkedComment: vi.fn(async () => {}),
-	getReadToken: vi.fn(async (): Promise<string | null> => 'app-token')
+	getReadToken: vi.fn(async (): Promise<string | null> => 'app-token'),
+	markNotified: vi.fn(async () => {})
 }));
 
 vi.mock('$lib/server/feedback', async (importOriginal) => ({
@@ -32,6 +33,11 @@ vi.mock('$lib/server/email', () => ({
 	sendClosedEmail: mocks.sendClosedEmail
 }));
 vi.mock('$lib/server/webhooks', () => ({ sendWebhook: mocks.sendWebhook }));
+vi.mock('$lib/server/commentNotifications', () => ({
+	markNotified: mocks.markNotified,
+	newestAt: (items: { createdAt: string }[]) =>
+		items.reduce<string | null>((m, i) => (!m || i.createdAt > m ? i.createdAt : m), null)
+}));
 vi.mock('$lib/server/github', () => ({ upsertMarkedComment: mocks.upsertMarkedComment }));
 vi.mock('$lib/server/readToken', () => ({
 	getReadToken: mocks.getReadToken,
@@ -56,7 +62,7 @@ const item = {
 	author: 'github-actions',
 	body: 'Misspelled.',
 	url: '',
-	createdAt: '',
+	createdAt: '2026-11-02T10:00:00Z',
 	outdated: false
 };
 
@@ -198,6 +204,8 @@ describe('handleWebEditorClose', () => {
 			[item],
 			'https://editor.example/submissions/827'
 		);
+		// Comment emails after the return only name what comes after this email.
+		expect(mocks.markNotified).toHaveBeenCalledWith(827, item.createdAt);
 		expect(mocks.sendWebhook).toHaveBeenCalledWith(
 			expect.objectContaining({ event: 'changes_requested', uuid: 'uuid-827' })
 		);
