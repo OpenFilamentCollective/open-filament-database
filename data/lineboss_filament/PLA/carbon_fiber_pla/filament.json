@@ -1,8 +1,9 @@
 {
+  "uuid": "d2ce59ae-b245-4f0c-b65a-67ff957069ac",
   "id": "carbon_fiber_pla",
   "name": "Carbon Fiber PLA",
-  "density": 1.21,
   "diameter_tolerance": 0.02,
+  "density": 1.21,
   "min_print_temperature": 190,
   "max_print_temperature": 220,
   "min_bed_temperature": 30,
