@@ -1,0 +1,14 @@
+{
+  "material": "PLA",
+  "material_class": "FFF",
+  "default_max_dry_temperature": 50,
+  "default_slicer_settings": {
+    "bambustudio": {
+      "bed_temp": 55,
+      "first_layer_bed_temp": 55,
+      "first_layer_nozzle_temp": 220,
+      "nozzle_temp": 220,
+      "profile_name": "PLA+"
+    }
+  }
+}
