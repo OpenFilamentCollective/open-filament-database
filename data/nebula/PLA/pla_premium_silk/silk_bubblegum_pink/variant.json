@@ -4,5 +4,8 @@
   "name": "Silk Bubblegum Pink",
   "color_hex": [
     "#c52b83"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

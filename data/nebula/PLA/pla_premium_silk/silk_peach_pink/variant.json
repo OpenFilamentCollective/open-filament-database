@@ -4,5 +4,8 @@
   "name": "Silk Peach Pink",
   "color_hex": [
     "#e27f2a"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

@@ -4,5 +4,8 @@
   "name": "Silk Baby Blue",
   "color_hex": [
     "#0282e5"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

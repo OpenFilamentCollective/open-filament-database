@@ -4,5 +4,8 @@
   "name": "Silk Lemon Lime",
   "color_hex": [
     "#62de66"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

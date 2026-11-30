@@ -4,5 +4,8 @@
   "name": "Silk Royal Gold",
   "color_hex": [
     "#e8be35"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

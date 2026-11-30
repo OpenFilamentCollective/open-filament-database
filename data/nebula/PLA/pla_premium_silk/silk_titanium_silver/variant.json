@@ -4,5 +4,8 @@
   "name": "Silk Titanium Silver",
   "color_hex": [
     "#97abbf"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }
