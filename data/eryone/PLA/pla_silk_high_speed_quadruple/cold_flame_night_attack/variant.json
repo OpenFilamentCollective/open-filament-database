@@ -4,6 +4,7 @@
   "name": "Cold Flame Night Attack",
   "color_hex": "#9b5082",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

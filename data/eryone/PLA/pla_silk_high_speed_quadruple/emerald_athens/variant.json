@@ -4,6 +4,7 @@
   "name": "Emerald Athens",
   "color_hex": "#8c6081",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

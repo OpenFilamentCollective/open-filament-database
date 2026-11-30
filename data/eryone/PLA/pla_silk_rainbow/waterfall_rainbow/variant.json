@@ -2,5 +2,8 @@
   "uuid": "0032b69b-463f-4572-9dfe-9ad985381fea",
   "id": "waterfall_rainbow",
   "name": "Waterfall rainbow",
-  "color_hex": "#ffb4fc"
+  "color_hex": "#ffb4fc",
+  "traits": {
+    "silk": true
+  }
 }

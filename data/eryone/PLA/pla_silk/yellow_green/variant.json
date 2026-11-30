@@ -2,5 +2,8 @@
   "uuid": "e352fc41-2b19-451a-a461-32ab48294df4",
   "id": "yellow_green",
   "name": "Yellow&Green",
-  "color_hex": "#74b73c"
+  "color_hex": "#74b73c",
+  "traits": {
+    "silk": true
+  }
 }

@@ -4,6 +4,7 @@
   "name": "Gold&Purple",
   "color_hex": "#c1949f",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

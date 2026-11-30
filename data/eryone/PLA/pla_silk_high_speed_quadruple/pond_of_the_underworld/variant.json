@@ -4,6 +4,7 @@
   "name": "Pond of the Underworld",
   "color_hex": "#b1e4de",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }
