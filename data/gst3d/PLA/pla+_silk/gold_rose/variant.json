@@ -2,5 +2,8 @@
   "uuid": "ec41f039-4541-4cde-8d46-fbdcc5f1eb05",
   "id": "gold_rose",
   "name": "Gold Rose",
-  "color_hex": "#f7c9bc"
+  "color_hex": "#f7c9bc",
+  "traits": {
+    "silk": true
+  }
 }

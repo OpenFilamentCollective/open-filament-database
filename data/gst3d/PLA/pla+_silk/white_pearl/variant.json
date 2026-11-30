@@ -2,5 +2,8 @@
   "uuid": "cb8c632f-031e-4c4a-b6ac-1beea88864e3",
   "id": "white_pearl",
   "name": "White pearl",
-  "color_hex": "#dee2d7"
+  "color_hex": "#dee2d7",
+  "traits": {
+    "silk": true
+  }
 }
