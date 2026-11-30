@@ -4,5 +4,8 @@
   "name": "Purple",
   "color_hex": [
     "#800080"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

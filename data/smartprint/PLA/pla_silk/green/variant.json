@@ -4,5 +4,8 @@
   "name": "Green",
   "color_hex": [
     "#90EE90"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

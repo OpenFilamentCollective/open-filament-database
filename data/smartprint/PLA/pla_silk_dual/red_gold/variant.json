@@ -7,6 +7,7 @@
     "#D4AF37"
   ],
   "traits": {
+    "silk": true,
     "coextruded": true
   }
 }
