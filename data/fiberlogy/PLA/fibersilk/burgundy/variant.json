@@ -4,6 +4,7 @@
   "name": "Burgundy",
   "color_hex": "#971B2F",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

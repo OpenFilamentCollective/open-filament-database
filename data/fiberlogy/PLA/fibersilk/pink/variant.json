@@ -4,6 +4,7 @@
   "name": "Pink",
   "color_hex": "#E80BA2",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

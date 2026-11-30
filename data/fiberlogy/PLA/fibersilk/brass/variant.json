@@ -4,6 +4,7 @@
   "name": "Brass",
   "color_hex": "#B5A642",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

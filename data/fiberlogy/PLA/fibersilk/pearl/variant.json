@@ -4,6 +4,7 @@
   "name": "Pearl",
   "color_hex": "#E6E0CA",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

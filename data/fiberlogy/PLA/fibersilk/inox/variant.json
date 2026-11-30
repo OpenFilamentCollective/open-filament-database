@@ -4,6 +4,7 @@
   "name": "Inox",
   "color_hex": "#969AA3",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

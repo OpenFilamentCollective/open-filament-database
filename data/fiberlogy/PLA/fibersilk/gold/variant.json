@@ -4,6 +4,7 @@
   "name": "Gold",
   "color_hex": "#E5C100",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

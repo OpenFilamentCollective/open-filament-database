@@ -4,6 +4,7 @@
   "name": "Light Green",
   "color_hex": "#A7D500",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }
