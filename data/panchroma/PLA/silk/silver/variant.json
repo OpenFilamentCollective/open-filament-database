@@ -3,5 +3,8 @@
   "id": "silver",
   "name": "Silver",
   "color_hex": "#818C9F",
-  "transmission_distance": 2.4
+  "transmission_distance": 2.4,
+  "traits": {
+    "silk": true
+  }
 }

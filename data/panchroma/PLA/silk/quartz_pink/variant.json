@@ -3,5 +3,8 @@
   "id": "quartz_pink",
   "name": "Quartz Pink",
   "color_hex": "#E8A498",
-  "transmission_distance": 3.5
+  "transmission_distance": 3.5,
+  "traits": {
+    "silk": true
+  }
 }

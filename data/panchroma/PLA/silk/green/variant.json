@@ -3,5 +3,8 @@
   "id": "green",
   "name": "Green",
   "color_hex": "#008C63",
-  "transmission_distance": 1
+  "transmission_distance": 1,
+  "traits": {
+    "silk": true
+  }
 }

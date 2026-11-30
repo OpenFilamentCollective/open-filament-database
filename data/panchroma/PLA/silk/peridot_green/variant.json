@@ -3,5 +3,8 @@
   "id": "peridot_green",
   "name": "Peridot Green",
   "color_hex": "#687151",
-  "transmission_distance": 0.1
+  "transmission_distance": 0.1,
+  "traits": {
+    "silk": true
+  }
 }

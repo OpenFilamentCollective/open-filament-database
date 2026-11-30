@@ -3,5 +3,8 @@
   "id": "chrome",
   "name": "Chrome",
   "color_hex": "#384657",
-  "transmission_distance": 0.3
+  "transmission_distance": 0.3,
+  "traits": {
+    "silk": true
+  }
 }

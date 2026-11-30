@@ -3,5 +3,8 @@
   "id": "gunmetal_grey",
   "name": "Gunmetal Grey",
   "color_hex": "#676B6A",
-  "transmission_distance": 0.5
+  "transmission_distance": 0.5,
+  "traits": {
+    "silk": true
+  }
 }

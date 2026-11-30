@@ -2,5 +2,8 @@
   "uuid": "11b1e831-67b8-4ba8-bbcf-3dcdaf2ab6b6",
   "id": "crown",
   "name": "Crown",
-  "color_hex": "#C2B296"
+  "color_hex": "#C2B296",
+  "traits": {
+    "silk": true
+  }
 }

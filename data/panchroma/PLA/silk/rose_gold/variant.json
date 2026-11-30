@@ -3,5 +3,8 @@
   "id": "rose_gold",
   "name": "Rose Gold",
   "color_hex": "#A56F6B",
-  "transmission_distance": 2.2
+  "transmission_distance": 2.2,
+  "traits": {
+    "silk": true
+  }
 }
