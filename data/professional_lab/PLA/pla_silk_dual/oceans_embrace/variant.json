@@ -4,5 +4,8 @@
   "name": "Oceans Embrace",
   "color_hex": [
     "#008cb4"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }
