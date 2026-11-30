@@ -2,5 +2,8 @@
   "uuid": "a53c9eea-eb0d-4e7a-b904-06d7c4d14fec",
   "id": "pink",
   "name": "Pink",
-  "color_hex": "#EEB1C1"
+  "color_hex": "#EEB1C1",
+  "traits": {
+    "silk": true
+  }
 }

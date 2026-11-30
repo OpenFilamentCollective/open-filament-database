@@ -5,5 +5,8 @@
   ],
   "id": "mint",
   "name": "Mint",
-  "color_hex": "#96DCB9"
+  "color_hex": "#96DCB9",
+  "traits": {
+    "silk": true
+  }
 }

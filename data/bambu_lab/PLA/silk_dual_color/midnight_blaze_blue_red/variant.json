@@ -10,6 +10,7 @@
     "#7D1B49"
   ],
   "traits": {
+    "silk": true,
     "coextruded": true
   }
 }

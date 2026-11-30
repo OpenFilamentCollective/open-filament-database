@@ -5,5 +5,8 @@
   ],
   "id": "blue",
   "name": "Blue",
-  "color_hex": "#008BDA"
+  "color_hex": "#008BDA",
+  "traits": {
+    "silk": true
+  }
 }

@@ -5,5 +5,8 @@
   ],
   "id": "titan_gray",
   "name": "Titan Gray",
-  "color_hex": "#5F6367"
+  "color_hex": "#5F6367",
+  "traits": {
+    "silk": true
+  }
 }
