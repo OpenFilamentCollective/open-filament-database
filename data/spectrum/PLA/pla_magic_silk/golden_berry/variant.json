@@ -2,5 +2,8 @@
   "uuid": "e87920c4-a045-437c-87df-592bf936954c",
   "id": "golden_berry",
   "name": "Golden Berry",
-  "color_hex": "#b56322"
+  "color_hex": "#b56322",
+  "traits": {
+    "silk": true
+  }
 }
