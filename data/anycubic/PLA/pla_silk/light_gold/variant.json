@@ -4,6 +4,7 @@
   "name": "Light Gold",
   "color_hex": "#D19000",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

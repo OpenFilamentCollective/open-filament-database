@@ -4,6 +4,7 @@
   "name": "Copper",
   "color_hex": "#AF5C37",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }
