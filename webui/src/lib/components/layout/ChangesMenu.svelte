@@ -417,7 +417,10 @@
 	}
 
 	// Wizard callbacks: return results instead of managing state directly
-	async function submitSimplyPrintForWizard(amendUuid?: string): Promise<{
+	async function submitSimplyPrintForWizard(
+		amendUuid: string | undefined,
+		acceptedTerms: string
+	): Promise<{
 		success: boolean;
 		message: string;
 		uuid?: string;
@@ -443,7 +446,8 @@
 				changes: exportData.changes,
 				images: imagesWithPaths,
 				title: generateChangeTitle(exportData.changes),
-				amendUuid
+				amendUuid,
+				acceptedTerms
 			})
 		});
 
@@ -492,7 +496,8 @@
 
 	async function createPRForWizard(
 		title: string,
-		description: string
+		description: string,
+		acceptedTerms: string
 	): Promise<{ success: boolean; message: string; prUrl?: string }> {
 		const exportData = await changeStore.exportChanges();
 
@@ -513,7 +518,8 @@
 				changes: exportData.changes,
 				images: imagesWithPaths,
 				title: title || generateChangeTitle(exportData.changes),
-				description
+				description,
+				acceptedTerms
 			})
 		});
 

@@ -55,14 +55,14 @@ export async function sendMergedEmail(to: string, prNumber: number, prUrl: strin
 	await sendEmail(
 		to,
 		`Your filament submission (PR #${prNumber}) has been merged!`,
-		`Great news! Your filament database submission has been reviewed and merged.\n\nPull Request: ${prUrl}\n\nYour changes are now part of the Open Filament Database. Thank you for contributing!\n\nYou received this email because you submitted changes via SimplyPrint and consented to email notifications.\n`,
+		`Great news! Your filament database submission has been reviewed and merged.\n\nPull Request: ${prUrl}\n\nYour changes are now part of the Open Filament Database. Thank you for contributing!\n\nYou received this email because you submitted changes to the Open Filament Database with your SimplyPrint account.\n`,
 		`
 			<h2>Your submission has been merged!</h2>
 			<p>Great news! Your filament database submission has been reviewed and merged.</p>
 			<p><a href="${prUrl}">View Pull Request #${prNumber}</a></p>
 			<p>Your changes are now part of the Open Filament Database. Thank you for contributing!</p>
 			<hr>
-			<p style="color: #666; font-size: 12px;">You received this email because you submitted changes via SimplyPrint and consented to email notifications.</p>
+			<p style="color: #666; font-size: 12px;">You received this email because you submitted changes to the Open Filament Database with your SimplyPrint account.</p>
 		`
 	);
 }
@@ -71,14 +71,14 @@ export async function sendClosedEmail(to: string, prNumber: number, prUrl: strin
 	await sendEmail(
 		to,
 		`Your filament submission (PR #${prNumber}) was closed`,
-		`Your filament database submission was closed without being merged.\n\nPull Request: ${prUrl}\n\nThis may happen if the submission was a duplicate or didn't meet the database requirements. Feel free to submit again with corrections.\n\nYou received this email because you submitted changes via SimplyPrint and consented to email notifications.\n`,
+		`Your filament database submission was closed without being merged.\n\nPull Request: ${prUrl}\n\nThis may happen if the submission was a duplicate or didn't meet the database requirements. Feel free to submit again with corrections.\n\nYou received this email because you submitted changes to the Open Filament Database with your SimplyPrint account.\n`,
 		`
 			<h2>Your submission was closed</h2>
 			<p>Your filament database submission was closed without being merged.</p>
 			<p><a href="${prUrl}">View Pull Request #${prNumber}</a></p>
 			<p>This may happen if the submission was a duplicate or didn't meet the database requirements. Feel free to submit again with corrections.</p>
 			<hr>
-			<p style="color: #666; font-size: 12px;">You received this email because you submitted changes via SimplyPrint and consented to email notifications.</p>
+			<p style="color: #666; font-size: 12px;">You received this email because you submitted changes to the Open Filament Database with your SimplyPrint account.</p>
 		`
 	);
 }
@@ -99,7 +99,7 @@ export async function sendChangesRequestedEmail(
 	await sendEmail(
 		to,
 		`Changes requested on your filament submission (PR #${prNumber})`,
-		`A reviewer has requested changes on your filament database submission.\n\nPull Request: ${prUrl}${commentsSection}\nPlease review the feedback and consider resubmitting with the suggested changes.\n\nYou received this email because you submitted changes via SimplyPrint and consented to email notifications.\n`,
+		`A reviewer has requested changes on your filament database submission.\n\nPull Request: ${prUrl}${commentsSection}\nPlease review the feedback and consider resubmitting with the suggested changes.\n\nYou received this email because you submitted changes to the Open Filament Database with your SimplyPrint account.\n`,
 		`
 			<h2>Changes requested on your submission</h2>
 			<p>A reviewer has requested changes on your filament database submission.</p>
@@ -107,7 +107,7 @@ export async function sendChangesRequestedEmail(
 			${commentsHtml}
 			<p>Please review the feedback and consider resubmitting with the suggested changes.</p>
 			<hr>
-			<p style="color: #666; font-size: 12px;">You received this email because you submitted changes via SimplyPrint and consented to email notifications.</p>
+			<p style="color: #666; font-size: 12px;">You received this email because you submitted changes to the Open Filament Database with your SimplyPrint account.</p>
 		`
 	);
 }

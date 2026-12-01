@@ -664,7 +664,8 @@ def _judged(monkeypatch, result: dict) -> dict:
         "base": {"ref": "main", "repo": {"default_branch": "main"}},
         "head": {"sha": result["head_sha"]},
         "labels": [],
-        "user": {"login": "contributor"},
+        "user": {"login": "contributor", "type": "User"},
+        "body": "- [x] I agree to the [contribution terms](https://example.com/terms)",
     }
     result["automerge"] = run.automerge_status("o/r", result, pr)
     return result

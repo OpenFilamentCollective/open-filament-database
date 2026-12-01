@@ -1,6 +1,6 @@
 /**
  * SimplyPrint-authenticated submission endpoint.
- * Creates a PR via the bot account, attributed to the SimplyPrint user.
+ * Creates a PR via the bot account, without the SimplyPrint user's name in it.
  * Requires SimplyPrint OAuth authentication.
  */
 import { json } from '@sveltejs/kit';
@@ -13,6 +13,7 @@ import { getSimplyPrintToken, getSimplyPrintUser } from '$lib/server/auth';
 import { checkRateLimit } from '$lib/server/rateLimit';
 import type { Job } from '$lib/server/jobManager';
 import crypto from 'crypto';
+import { acceptedCurrentTerms, CONTRIBUTION_TERMS_REQUIRED_ERROR } from '$lib/contributionTerms';
 
 export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
 	// 1. Check feature flag
@@ -33,7 +34,22 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 		return json({ error: 'SimplyPrint session expired. Please log in again.' }, { status: 401 });
 	}
 
-	// 3. Rate limiting
+	// 3. Parse input and check the contribution terms. Before the rate limit, so a request
+	//    from a stale tab (terms version bumped since it loaded) doesn't use up a submission.
+	let body: any;
+	try {
+		body = await request.json();
+	} catch {
+		return json({ error: 'Invalid JSON' }, { status: 400 });
+	}
+
+	const { changes, images, title, description, amendUuid } = body;
+
+	if (!acceptedCurrentTerms(body)) {
+		return json({ error: CONTRIBUTION_TERMS_REQUIRED_ERROR }, { status: 400 });
+	}
+
+	// 4. Rate limiting
 	const ip = getClientAddress();
 	const rateCheck = checkRateLimit(ip);
 	if (!rateCheck.allowed) {
@@ -47,16 +63,6 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 			}
 		);
 	}
-
-	// 4. Parse and validate input
-	let body: any;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'Invalid JSON' }, { status: 400 });
-	}
-
-	const { changes, images, title, description, amendUuid } = body;
 
 	if (!changes || !Array.isArray(changes) || changes.length === 0) {
 		return json({ error: 'No changes to submit' }, { status: 400 });

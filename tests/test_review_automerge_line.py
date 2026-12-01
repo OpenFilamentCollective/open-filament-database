@@ -28,7 +28,8 @@ class FakeGitHub:
             "base": {"ref": "main", "repo": {"default_branch": "main"}},
             "head": {"sha": HEAD},
             "labels": [],
-            "user": {"login": "contributor"},
+            "user": {"login": "contributor", "type": "User"},
+            "body": "- [x] I agree to the [contribution terms](https://example.com/terms)",
             "mergeable": None,
         }
 

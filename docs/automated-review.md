@@ -25,7 +25,7 @@ The **Auto-merge** check decides. Eligible PRs merge once a night, at 22:00 Cope
 | **changes** any other value, such as a name, colour, trait or link | Merges unless the AI review raises a 🔴 error on it, like new data. |
 | **deletes**, renames or removes anything, or changes an `id`, `uuid` or `slicer_ids` | Always needs a maintainer. |
 
-It never auto-merges claimed brands (their representative signs off), sustainability data or mechanical data. The full checklist (E1–E22) is in [`ofd/automerge/eligibility.py`](../ofd/automerge/eligibility.py) and on each PR's Auto-merge check.
+It never auto-merges claimed brands (their representative signs off), sustainability data or mechanical data. The author must also have accepted the [contribution terms](../CONTRIBUTING.md#contribution-terms). The full checklist (E1–E23) is in [`ofd/automerge/eligibility.py`](../ofd/automerge/eligibility.py) and on each PR's Auto-merge check.
 
 ## Sustainability data
 

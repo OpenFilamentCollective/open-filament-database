@@ -19,6 +19,7 @@ import {
 import { getInstallationToken } from '$lib/server/githubApp';
 import { buildTreeItems, buildChangesSummary, explainEmptyTree } from '$lib/server/prBuilder';
 import { generateChangeTitle } from '$lib/utils/changeTitleGenerator';
+import { CONTRIBUTION_TERMS_PR_LINE } from '$lib/contributionTerms';
 import type { EntityChange } from '$lib/types/changes';
 
 // --- Types ---
@@ -84,7 +85,8 @@ function buildPrBody(uuid: string, description: string | undefined, changes: any
 		'## Changes',
 		buildChangesSummary(changes),
 		'',
-		`*Submitted via ${via}*`
+		`*Submitted via ${via}*`,
+		CONTRIBUTION_TERMS_PR_LINE
 	].join('\n');
 }
 

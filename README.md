@@ -16,7 +16,7 @@ Filament data has always been scattered. Every slicer, print-farm tool, spool ma
 
 OFD is facilitated and maintained by the SimplyPrint team, and it's the main driver behind the material database in the [SimplyPrint](https://simplyprint.io/) platform. We chose to open-source it and make it community-driven so that slicers, printer software, spool managers, NFC tag formats ([OpenPrintTag](https://specs.openprinttag.org/)) and anyone else can build on the same data, and every correction made by anyone benefits everyone.
 
-The SimplyPrint team does the work that keeps it running: we develop and host the cloud editor, the API and the validation tooling, keep contributing as easy as possible (no GitHub account needed), and review and audit every contribution before it's merged.
+The SimplyPrint team does the work that keeps it running: we develop and host the cloud editor, the API and the validation tooling, keep contributing as easy as possible (no GitHub account needed), and check every contribution: automated checks and an AI review on all of them, and our own reviewers on most.
 
 > ✍️ **Missing a filament, or spotted a mistake? [Add or fix it in the editor](https://openfilamentdatabase.org/)**: no install and no GitHub account needed.
 
@@ -35,7 +35,9 @@ Browse brands → materials → filaments → variants → sizes, edit fields, u
 You can sign in two ways:
 
 - **GitHub** — your edits become a pull request opened **from your own fork**, attributed to you on your GitHub profile.
-- **SimplyPrint** — your edits become a pull request opened by our **bot account**, with attribution back to you in the PR body. No GitHub account needed. Rate-limited per IP (default 5 submissions/hour).
+- **SimplyPrint** — your edits become a pull request opened by our **bot account**, without your name, and you get an email when it's merged, closed or needs changes. No GitHub account needed. Rate-limited per IP (default 5 submissions/hour).
+
+By submitting, you agree to the [contribution terms](CONTRIBUTING.md#contribution-terms): your contribution is MIT-licensed, SimplyPrint may also use it under other licence terms, and you're allowed to submit it. Every contribution is checked automatically. Most are reviewed by our team; some data changes merge automatically once every check passes.
 
 ### Editing locally instead
 
@@ -92,6 +94,7 @@ Badges, snippets, an iframe embed and downloads are in the **[credit kit](https:
 
 ## 📚 More documentation
 
+- [Contributing guide and contribution terms](CONTRIBUTING.md) — how to contribute, and the terms that apply
 - [Attribution guide](ATTRIBUTION.md) — how to credit OFD, with badges and snippets ([credit kit](https://openfilamentdatabase.org/credit))
 - [Getting listed under "Used by"](docs/used-by.md) — criteria and how to apply
 - [WebUI guide](docs/webui.md) — features, modes, configuration
@@ -108,6 +111,8 @@ Badges, snippets, an iframe embed and downloads are in the **[credit kit](https:
 ## 📜 License
 
 MIT. See [`LICENSE`](LICENSE). The data is free to use, redistribute, and embed in commercial products. The licence requires that the copyright and permission notice is kept with copies of the data; on top of that, we ask everyone who uses OFD in a public product to [credit it](ATTRIBUTION.md).
+
+Logos aren't covered by the MIT licence, and nothing in OFD gives anyone rights in trademarks such as brand names. Logos and trademarks belong to their owners and are included only to identify brands and their products.
 
 ---
 

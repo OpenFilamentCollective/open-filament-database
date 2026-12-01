@@ -13,6 +13,11 @@ import {
 	createPullRequest
 } from '$lib/server/github';
 import { buildTreeItems, buildChangesSummary, explainEmptyTree } from '$lib/server/prBuilder';
+import {
+	acceptedCurrentTerms,
+	CONTRIBUTION_TERMS_PR_LINE,
+	CONTRIBUTION_TERMS_REQUIRED_ERROR
+} from '$lib/contributionTerms';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
 	const token = getGitHubToken(cookies);
@@ -25,7 +30,12 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	}
 
 	try {
-		const { changes, images, title, description } = await request.json();
+		const body = await request.json();
+		const { changes, images, title, description } = body;
+
+		if (!acceptedCurrentTerms(body)) {
+			return json({ error: CONTRIBUTION_TERMS_REQUIRED_ERROR }, { status: 400 });
+		}
 
 		if (!changes || !Array.isArray(changes) || changes.length === 0) {
 			return json({ error: 'No changes to submit' }, { status: 400 });
@@ -98,7 +108,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			'## Changes',
 			changesSummary,
 			'',
-			`*Submitted by @${user.login} via the OFD web editor*`
+			`*Submitted by @${user.login} via the OFD web editor*`,
+			CONTRIBUTION_TERMS_PR_LINE
 		].join('\n');
 
 		// Create PR

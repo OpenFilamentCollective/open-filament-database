@@ -5,7 +5,7 @@ name: Auto-merge
 # proven against the brand's own website. All logic is in ofd/automerge/; locally:
 # `python -m ofd automerge evaluate --pr <N>`.
 #
-# HOW A PR QUALIFIES (the full E1-E22 checklist is in ofd/automerge/eligibility.py and
+# HOW A PR QUALIFIES (the full E1-E23 checklist is in ofd/automerge/eligibility.py and
 # on every PR's `Auto-merge` check)
 #
 #   - additions have the lowest bar: new files anywhere under data/ or stores/ (brands,
@@ -22,6 +22,7 @@ name: Auto-merge
 #   - no proven contradiction, no check finding or flip-flop, every
 #     required check green, brand not claimed (ofd/brand_claims.json), no sustainability
 #     data, no changes requested;
+#   - the author accepted the contribution terms (CONTRIBUTING.md);
 #   - it stayed eligible at the same commit for an hour. A `hold` label, a push, or
 #     marking the PR as a draft stops the clock.
 #

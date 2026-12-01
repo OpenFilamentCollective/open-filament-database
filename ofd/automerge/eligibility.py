@@ -1,5 +1,5 @@
 """
-Whether a PR may merge without a maintainer: the E1-E22 checklist.
+Whether a PR may merge without a maintainer: the E1-E23 checklist.
 
 The bar depends on what the PR does. New data (whole new files, appended spool
 rows) and changes to values no script can prove (names, colours, traits, links...)
@@ -19,6 +19,7 @@ from datetime import datetime
 
 from ofd.automerge.proof import HUMAN, JUDGED, NEW, PROVABLE, classify
 from ofd.brand_claims import brands_touched, latest_review_states
+from ofd.contribution_terms import accepted as terms_accepted
 from ofd.review.gitdata import ENTITY_FILES
 
 HOLD_LABEL = "hold"
@@ -226,6 +227,11 @@ def evaluate(s: Snapshot, at_merge: bool = False) -> Eligibility:
         check("E20", waited, f"eligible since {s.eligible_since}")
     author = (s.pr.get("user") or {}).get("login", "")
     check("E21", author.lower() not in {u.lower() for u in s.blocked_users}, f"author {author}")
+    check(
+        "E23",
+        terms_accepted(s.pr.get("body"), (s.pr.get("user") or {}).get("type")),
+        "the author accepted the contribution terms",
+    )
 
     items.sort(key=lambda i: int(i.id[1:]))
     return Eligibility(all(i.ok for i in items), head, items)
