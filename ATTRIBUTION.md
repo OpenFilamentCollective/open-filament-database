@@ -12,7 +12,7 @@ Or use a badge:
 
 [![Filament data from Open Filament Database](docs/badges/ofd-badge-light.svg)](https://openfilamentdatabase.org)
 
-All badges, snippets, an iframe embed and downloads are in the **[credit kit](https://api.openfilamentdatabase.org/credit/)**.
+All badges, snippets, an iframe embed and downloads are in the **[credit kit](https://openfilamentdatabase.org/credit)**.
 
 ---
 
@@ -38,7 +38,7 @@ If you can, also invite your users to contribute, for example: "Missing or wrong
 [![Filament data from Open Filament Database](https://api.openfilamentdatabase.org/credit/ofd-badge-flat.svg)](https://openfilamentdatabase.org)
 ```
 
-Swap `light` for `dark` or `flat` as needed. Every badge comes as SVG, PNG and PNG @2x. The [credit kit](https://api.openfilamentdatabase.org/credit/) also has a version that follows the visitor's light/dark setting, an iframe embed, jsDelivr CDN links, and a zip with everything. You're welcome to download the files and host them yourself.
+Swap `light` for `dark` or `flat` as needed. Every badge comes as SVG, PNG and PNG @2x. The [credit kit](https://openfilamentdatabase.org/credit) also has a version that follows the visitor's light/dark setting, an iframe embed, jsDelivr CDN links, and a zip with everything. You're welcome to download the files and host them yourself.
 
 ## What the licence requires
 

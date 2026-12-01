@@ -24,6 +24,14 @@ The data is free to use under MIT. If you build on it, please [credit the projec
 
 - **[SimplyPrint](https://simplyprint.io/)** — the cloud 3D-printer management platform. OFD powers SimplyPrint's material and filament database.
 - **[3D PrintForce](https://3dprintforce.com/)** — pricing and shop software for people who sell 3D prints. Uses OFD for its filament library.
+- **[ofd-to-spoolman](https://github.com/csmarshall/ofd-to-spoolman)** — merges OFD and SpoolmanDB into one external filament catalog for Spoolman.
+- **[RollCall](https://github.com/sirmeili/rollcall)** — self-hosted Bambu Lab filament inventory with RFID scanning. Uses OFD for its filament catalog.
+- **[Rollcall](https://github.com/tronyx/rollcall)** — self-hosted inventory for 3D printer equipment, filament and accessories. Uses OFD for its filament catalog.
+- **[Spool Inventory](https://github.com/andrei20092222-sudo/Spool-Inventory)** — filament inventory for Home Assistant. Its built-in filament catalog is OFD.
+- **[Spool Programmer](https://apps.apple.com/us/app/spool-programmer/id6753324939)** — iOS app for programming Anycubic RFID spool tags. Imports filament profiles from OFD.
+- **[SpoolHub](https://github.com/spoolhub/spoolhub)** — self-hosted filament management system. Uses OFD to add brands and filaments.
+- **[Stellio](https://stellio-app.com/)** — 3D file manager for makers. Uses OFD to create spools from its filament catalog.
+- **[Toona](https://github.com/dmellok/toona)** — desktop app that adds third-party filaments to Bambu Studio, using OFD data.
 
 **Is your project using the Open Filament Database?** See [the criteria for being listed](docs/used-by.md) and [request a listing](https://github.com/OpenFilamentCollective/open-filament-database/issues/new?template=used-by-listing.yml).
 
@@ -74,13 +82,13 @@ Or use a badge:
 
 [![Filament data from Open Filament Database](docs/badges/ofd-badge-light.svg)](https://openfilamentdatabase.org)
 
-Badges, snippets, an iframe embed and downloads are in the **[credit kit](https://api.openfilamentdatabase.org/credit/)**. See [ATTRIBUTION.md](ATTRIBUTION.md) for details.
+Badges, snippets, an iframe embed and downloads are in the **[credit kit](https://openfilamentdatabase.org/credit)**. See [ATTRIBUTION.md](ATTRIBUTION.md) for details.
 
 ---
 
 ## 📚 More documentation
 
-- [Attribution guide](ATTRIBUTION.md) — how to credit OFD, with badges and snippets ([credit kit](https://api.openfilamentdatabase.org/credit/))
+- [Attribution guide](ATTRIBUTION.md) — how to credit OFD, with badges and snippets ([credit kit](https://openfilamentdatabase.org/credit))
 - [Getting listed under "Used by"](docs/used-by.md) — criteria and how to apply
 - [WebUI guide](docs/webui.md) — features, modes, configuration
 - [OrcaSlicer guide](docs/orcaslicer.md) — downloading and importing the generated filament presets
