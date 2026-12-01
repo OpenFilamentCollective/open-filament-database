@@ -51,6 +51,7 @@ from ofd.review.sustainability import (
 from ofd.review.triage import (
     clean_summary,
     filter_findings,
+    link_summary_sheets,
     proof_candidates,
     verify_enrichments,
 )
@@ -438,8 +439,9 @@ def _model_pass(
 
     ai = model_result.review
     fixes = _check_model_claims(result, ai, changes, leaves, fetcher, base_tree, repo_dir)
-    kept, dropped = filter_findings(ai.get("findings", []), changes)
-    ai = {**ai, "findings": kept, "summary": clean_summary(ai.get("summary", ""))}
+    kept, dropped = filter_findings(ai.get("findings", []), changes, head_tree)
+    summary_text = link_summary_sheets(clean_summary(ai.get("summary", "")), changes, head_tree)
+    ai = {**ai, "findings": kept, "summary": summary_text}
     enrichments, unverified = verify_enrichments(
         ai.get("enrichments", []), fetcher or Fetcher(), repo_dir / "stores"
     )

@@ -49,20 +49,42 @@ is wrong. They are collected here because a confidently-worded false claim costs
 volunteer contributor a round trip — and in the worst case talks them into deleting good
 data. If you are about to write a review comment that depends on one of these, don't.
 
-### Myth 1: "Filament UUIDs come from the display `name`"
+### Myth 1: "UUIDs come from the display `name`" (or "renaming a folder breaks the UUID")
 
-UUIDs for entities in this database are derived using **UUIDv5** (RFC 4122 §4.3) from per-entity namespace UUIDs combined with stable identifying inputs. The OFD-canonical rule is:
+Entities in this database carry two kinds of identifier. Neither one comes from the
+display `name`:
 
-> **Entity UUIDs are derived from the entity's `id` field (which matches its on-disk folder name), NOT from the display `name` field.**
+- **The canonical `uuid` field** is the stable identity. It is a random **UUIDv4**,
+  stored in the entity's own JSON file: brands, materials, filaments, variants, each
+  spool in `sizes.json`, and stores. It is not derived from anything. CI assigns it on
+  merge (`ofd uuid assign`, see `ofd/uuids.py`), and it never changes after that.
+  - It survives a rename of `name` or `id` and a move to another folder, as long as the
+    file keeps its `uuid`.
+  - When an entity is merged into another or moved, the survivor lists the retired UUIDs
+    in **`moved_from`**. Old references still resolve: `ofd uuid find <uuid>` follows
+    them, and the build emits `api/v1/uuid-index.json`.
+  - See `docs/manual.md` ("Canonical UUIDs") and `docs/validation.md`.
+- **The derived UUIDv5** is the legacy build-time id. `ofd/builder/utils.py` computes it
+  when building the API (`generate_*_id` / `generate_*_uuid` helpers, namespace
+  constants, `_derive_uuid`), following
+  https://specs.openprinttag.org/#/nfc_data_format?id=_321-uuid-derivation-algorithm.
+  - Its input is the entity's **`id`** slug (the folder name), never `name`. The
+    builder's comment "Use source 'id' for UUID generation (matches directory name,
+    preserves UUIDs)" says so.
+  - Because it follows the slug, it changes when a folder is renamed. That is why the
+    stored canonical `uuid` exists.
 
-This applies to brands, materials, filaments, variants, sizes, and stores. In particular:
+So:
 
-- **Filament UUIDs are derived from the filament's `id`, not from `name`.** This is a common point of confusion — do not assert or "correct" code in PR reviews based on the assumption that filament UUIDs come from the display name. They don't.
-- The reason is stability: the `id` matches the folder name and follows the strict slug pattern `^[a-z0-9+]+(_[a-z0-9+]+)*$`, so a manufacturer renaming the human-readable `name` (e.g. "Basic PLA" → "PLA Basic") **must not** change the entity's UUID. Tying UUIDs to `id` preserves them across cosmetic renames; tying them to `name` would invalidate every downstream reference (purchase links, NFC tags, slicer profile mappings, external integrations).
-- The variant builder makes this explicit with the comment "Use source 'id' for UUID generation (matches directory name, preserves UUIDs)" — the same rule applies to filaments.
-- Implementation lives in `ofd/builder/utils.py` (`generate_*_id` / `generate_*_uuid` helpers, namespace constants, `_derive_uuid`). The OFD UUID derivation spec is documented at https://specs.openprinttag.org/#/nfc_data_format?id=_321-uuid-derivation-algorithm.
-
-If you see code, comments, or PR descriptions claiming the filament UUID is derived from `name`, that is incorrect — flag it as a bug, do not "fix" the canonical id-based derivation to use name instead.
+- Don't assert, or "correct" code on, the belief that any UUID is derived from `name`.
+  If code, comments or a PR description claim that, flag it as a bug.
+- Renaming a display `name` changes no UUID.
+- Renaming or moving a folder does **not** break the canonical UUID, as long as the
+  `uuid` travels with the file or the old one goes in `moved_from`.
+- UUID continuity is CI's job, not a reviewer's. The "Validate data - uuids" job
+  (`ofd uuid check`) and `.github/workflows/uuid_continuity.yaml`
+  (`ofd uuid continuity`) fail any PR that loses a UUID, and they understand moves and
+  merges. Don't write review comments about `uuid` or `moved_from` values.
 
 ### Myth 2: "A filament with no variants is unreachable / orphaned / must be removed"
 
@@ -111,8 +133,10 @@ should always use `gtin`.
 They are deliberately allowed to diverge. `id` is the slug and matches the on-disk folder
 name (strict `^[a-z0-9+]+(_[a-z0-9+]+)*$`); `name` is human-readable display text and
 carries the manufacturer's own casing and punctuation. Renaming a folder to chase a
-display-name change **breaks the entity's UUID** (see Myth 1), which is exactly why the
-WebUI surfaces id/name drift as an advisory with no auto-fix rather than correcting it.
+display-name change is churn: it changes the legacy derived build-time id, and the
+canonical `uuid` only survives if it travels with the file or lands in `moved_from` (see
+Myth 1). That is why the WebUI surfaces id/name drift as an advisory with no auto-fix
+rather than correcting it.
 
 Flag a `name` that is obviously wrong (a slug leaked into the display field, stray
 whitespace). Do not ask for the two to be brought into agreement as a matter of style.

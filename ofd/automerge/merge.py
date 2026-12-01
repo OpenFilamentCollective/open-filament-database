@@ -23,7 +23,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ofd.automerge import record, schedule
-from ofd.automerge.eligibility import DELAY_MINUTES, Eligibility, Snapshot, evaluate
+from ofd.automerge.eligibility import (
+    AUTOMERGE_LABEL,
+    AUTOMERGE_LABEL_COLOR,
+    AUTOMERGE_LABEL_DESCRIPTION,
+    DELAY_MINUTES,
+    Eligibility,
+    Snapshot,
+    evaluate,
+)
 from ofd.automerge.proof import (
     JUDGED,
     NEW,
@@ -293,6 +301,71 @@ def collect(
     return snapshot, proofs
 
 
+# --- the auto-merge label ----------------------------------------------------------
+
+# Repos where the label is known to exist, so it is looked up once per process.
+_LABEL_READY: set[str] = set()
+
+
+def _missing(exc: github.GitHubError) -> bool:
+    """A 404: no such label on the repo, or not on this PR.
+
+    Matches gh's "(HTTP 404)", never a number in the path such as ``issues/404``.
+    """
+    return bool(re.search(r"HTTP 404|not found|does not exist", str(exc), re.IGNORECASE))
+
+
+def _ensure_label(repo: str) -> None:
+    if repo in _LABEL_READY:
+        return
+    try:
+        github.api(f"repos/{repo}/labels/{AUTOMERGE_LABEL}")
+    except github.GitHubError as exc:
+        if not _missing(exc):
+            raise
+        try:
+            github.api(
+                f"repos/{repo}/labels",
+                "POST",
+                {
+                    "name": AUTOMERGE_LABEL,
+                    "color": AUTOMERGE_LABEL_COLOR,
+                    "description": AUTOMERGE_LABEL_DESCRIPTION,
+                },
+            )
+        except github.GitHubError as create_exc:
+            # Another evaluation created it in the meantime.
+            if "already_exists" not in str(create_exc):
+                raise
+    _LABEL_READY.add(repo)
+
+
+def sync_label(repo: str, number: int, eligible: bool, mode: str) -> None:
+    """Mirror the Auto-merge check in the PR list: the ``auto-merge`` label while eligible.
+
+    Only in mode ``on``; in shadow mode nothing merges, so nothing is labelled. A merged
+    PR keeps the label, which records that the bot merged it. The check run decides
+    everything: a label that can't be set is logged and never fails the evaluation.
+    """
+    if mode != "on":
+        return
+    try:
+        if eligible:
+            _ensure_label(repo)
+            github.api(
+                f"repos/{repo}/issues/{number}/labels", "POST", {"labels": [AUTOMERGE_LABEL]}
+            )
+        else:
+            try:
+                github.api(f"repos/{repo}/issues/{number}/labels/{AUTOMERGE_LABEL}", "DELETE")
+            except github.GitHubError as exc:
+                if not _missing(exc):
+                    raise
+    except Exception as exc:  # a label is a convenience; the check run already stands
+        action = "add" if eligible else "remove"
+        log(f"#{number}: couldn't {action} the `{AUTOMERGE_LABEL}` label: {exc}")
+
+
 # --- entry points -----------------------------------------------------------------
 
 
@@ -309,6 +382,7 @@ def evaluate_pr(
     if post and cfg["mode"] in ("shadow", "on"):
         previous = record.latest(repo, result.head_sha, cfg["app_id"])
         record.write(repo, result, previous, cfg["mode"])
+        sync_label(repo, number, result.eligible, cfg["mode"])
     for item in result.items:
         log(f"#{number}: {'ok ' if item.ok else 'NO '} {item.id} {item.detail}")
     return result
@@ -361,6 +435,7 @@ def _merge_one(
             return "waiting: GitHub has not computed mergeability yet"
         if not dry_run:
             record.write(repo, result, previous, cfg["mode"])
+            sync_label(repo, number, False, cfg["mode"])
         return "no longer eligible: " + "; ".join(f"{i.id} {i.detail}" for i in result.failures)
     if cfg["mode"] != "on" or dry_run:
         return "would merge"

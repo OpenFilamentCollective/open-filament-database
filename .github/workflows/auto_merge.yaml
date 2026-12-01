@@ -39,6 +39,12 @@ name: Auto-merge
 # MODES: repo variable OFD_AUTOMERGE = off (default) | shadow | on. Shadow posts the
 # check ("Would auto-merge after ...") and never merges; run it for a few weeks first.
 #
+# LABEL: in `on` mode the Evaluate job mirrors the check as an `auto-merge` label, so
+# the PR list shows what the next sweep merges. It is added while the check passes and
+# removed when it doesn't; the sweep also removes it from a PR that is no longer
+# eligible. A merged PR keeps it. The label is created on first use. Adding or
+# removing it doesn't start an evaluation, and it decides nothing: the check does.
+#
 # TOKEN: the repo bot (vars.OFD_REPO_BOT_APP_ID, secrets.OFD_REPO_BOT_PRIVATE_KEY),
 # which needs Contents, Pull requests, Checks and Issues write and Actions read. It is
 # a bypass actor of the main ruleset, so GitHub won't stop its merges on a red check:
@@ -76,9 +82,13 @@ jobs:
   evaluate:
     name: Evaluate
     # Without the repo bot's credentials there is nothing to post with: skip, not fail.
+    # The bot's own `auto-merge` label is not a reason to re-evaluate. Filtered here as
+    # well as in the first step: a job that starts would join the concurrency group
+    # below and cancel the evaluation that just set the label.
     if: >-
       (vars.OFD_AUTOMERGE == 'shadow' || vars.OFD_AUTOMERGE == 'on') &&
-      vars.OFD_REPO_BOT_APP_ID != ''
+      vars.OFD_REPO_BOT_APP_ID != '' &&
+      github.event.label.name != 'auto-merge'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Not for the sweep: schedule, or a dispatch without a PR number.
@@ -95,12 +105,16 @@ jobs:
           PR_EVENT: ${{ github.event.pull_request.number }}
           PR_INPUT: ${{ inputs.pr }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          LABEL: ${{ github.event.label.name }}
         run: |
           stop() { echo "$1"; echo "proceed=false" >> "$GITHUB_OUTPUT"; exit 0; }
           case "$EVENT" in
             schedule) stop "Sweep run." ;;
             workflow_dispatch) [ -n "$PR_INPUT" ] || stop "Sweep run."; pr="$PR_INPUT" ;;
-            pull_request_target) pr="$PR_EVENT" ;;
+            pull_request_target)
+              # The bot's own label, set or removed by an evaluation: nothing new to judge.
+              [ "$LABEL" != auto-merge ] || stop "The auto-merge label itself changed."
+              pr="$PR_EVENT" ;;
             workflow_run)
               # pull_request_target runs carry no PR number; the review's artifact does.
               pr=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
@@ -121,6 +135,8 @@ jobs:
           permission-pull-requests: read
           permission-contents: read
           permission-actions: read
+          # The `auto-merge` label (ofd/automerge/merge.py sync_label).
+          permission-issues: write
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.pr.outputs.proceed == 'true'

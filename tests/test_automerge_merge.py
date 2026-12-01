@@ -146,13 +146,16 @@ def test_shadow_mode_and_dry_runs_never_merge(monkeypatch):
     assert gh.writes == []
 
 
+UNLABEL = ("DELETE", "repos/o/r/issues/7/labels/auto-merge")
+
+
 def test_no_longer_eligible_records_why_and_does_not_merge(monkeypatch):
     gh = FakeGitHub()
     cfg, _ = setup_merge(monkeypatch, gh, eligible=False)
     assert merge._merge_one("o/r", ROOT, PR, cfg, dry_run=False, window=None).startswith(
         "no longer eligible"
     )
-    assert gh.writes == [("record", "")]
+    assert gh.writes == [("record", ""), UNLABEL]
 
 
 def test_a_sweep_before_the_hour_waits_and_keeps_the_clock(monkeypatch):
@@ -234,7 +237,7 @@ def test_mergeability_not_computed_yet_waits_and_keeps_the_clock(monkeypatch):
     assert merge._merge_one("o/r", ROOT, PR, cfg, dry_run=False, window=None).startswith(
         "no longer eligible"
     )
-    assert gh.writes == [("record", "")]
+    assert gh.writes == [("record", ""), UNLABEL]
 
 
 def test_mergeable_is_re_read_until_github_has_computed_it(monkeypatch):
@@ -256,6 +259,101 @@ def test_mergeable_is_re_read_until_github_has_computed_it(monkeypatch):
     calls.clear()
     assert merge.settled_pull_request("o/r", 7)["mergeable"] is None
     assert len(calls) == merge.MERGEABLE_TRIES
+
+
+# --- the auto-merge label -------------------------------------------------------
+
+
+class LabelGitHub:
+    """``github.api`` for the label calls: records them, fails the ones in ``errors``."""
+
+    GitHubError = merge.github.GitHubError
+
+    def __init__(self, errors=None):
+        self.calls, self.errors = [], dict(errors or {})
+
+    def api(self, path, method="GET", payload=None):
+        self.calls.append((method, path, payload))
+        if (method, path) in self.errors:
+            raise self.GitHubError(f"{method} {path}: {self.errors[(method, path)]}")
+        return {}
+
+
+@pytest.fixture
+def label_gh(monkeypatch):
+    def make(errors=None):
+        gh = LabelGitHub(errors)
+        monkeypatch.setattr(merge, "github", gh)
+        monkeypatch.setattr(merge, "_LABEL_READY", set())
+        return gh
+
+    return make
+
+
+def test_an_eligible_pr_gets_the_label(label_gh):
+    gh = label_gh()
+    merge.sync_label("o/r", 7, True, "on")
+    assert gh.calls == [
+        ("GET", "repos/o/r/labels/auto-merge", None),
+        ("POST", "repos/o/r/issues/7/labels", {"labels": ["auto-merge"]}),
+    ]
+    merge.sync_label("o/r", 8, True, "on")  # the label is looked up once per process
+    assert gh.calls[-1] == ("POST", "repos/o/r/issues/8/labels", {"labels": ["auto-merge"]})
+    assert len(gh.calls) == 3
+
+
+def test_the_label_is_created_on_first_use(label_gh):
+    gh = label_gh(errors={("GET", "repos/o/r/labels/auto-merge"): "gh: Not Found (HTTP 404)"})
+    merge.sync_label("o/r", 7, True, "on")
+    method, path, payload = gh.calls[1]
+    assert (method, path) == ("POST", "repos/o/r/labels")
+    assert payload["name"] == "auto-merge" and payload["color"] == "0e8a16"
+    assert "unless labelled hold" in payload["description"]
+    assert gh.calls[2][:2] == ("POST", "repos/o/r/issues/7/labels")
+
+
+def test_an_ineligible_pr_loses_the_label_and_a_missing_one_is_fine(label_gh):
+    gh = label_gh(
+        errors={
+            ("DELETE", "repos/o/r/issues/7/labels/auto-merge"): "Label does not exist (HTTP 404)"
+        }
+    )
+    merge.sync_label("o/r", 7, False, "on")
+    assert gh.calls == [("DELETE", "repos/o/r/issues/7/labels/auto-merge", None)]
+
+
+def test_shadow_and_off_modes_never_label(label_gh):
+    gh = label_gh()
+    for mode in ("shadow", "off"):
+        merge.sync_label("o/r", 7, True, mode)
+        merge.sync_label("o/r", 7, False, mode)
+    assert gh.calls == []
+
+
+def test_a_label_failure_never_fails_the_evaluation(label_gh, capsys):
+    adding = label_gh(errors={("POST", "repos/o/r/issues/7/labels"): "HTTP 500"})
+    merge.sync_label("o/r", 7, True, "on")
+    removing = label_gh(errors={("DELETE", "repos/o/r/issues/7/labels/auto-merge"): "HTTP 403"})
+    merge.sync_label("o/r", 7, False, "on")
+    assert adding.calls[-1][0] == "POST" and removing.calls[-1][0] == "DELETE"
+    err = capsys.readouterr().err
+    assert "couldn't add" in err and "couldn't remove" in err
+
+
+def test_evaluate_pr_labels_right_after_recording(monkeypatch):
+    calls = []
+    monkeypatch.setattr(merge, "settings", lambda: {"mode": "on", "app_id": APP})
+    monkeypatch.setattr(merge, "collect", lambda *a, **k: (None, {}))
+    monkeypatch.setattr(merge, "evaluate", lambda *a, **k: result(True))
+    monkeypatch.setattr(merge.github, "pull_request", lambda *a: {"head": {"sha": SHA}})
+    monkeypatch.setattr(record, "latest", lambda *a: None)
+    monkeypatch.setattr(record, "write", lambda *a, **k: calls.append("record"))
+    monkeypatch.setattr(merge, "sync_label", lambda *a: calls.append(("label", *a)))
+    merge.evaluate_pr("o/r", ROOT, 7, None, post=True)
+    assert calls == ["record", ("label", "o/r", 7, True, "on")]
+    calls.clear()
+    merge.evaluate_pr("o/r", ROOT, 7, None, post=False)
+    assert calls == []
 
 
 def test_lgtm_text_matches_the_webui():

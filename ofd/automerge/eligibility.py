@@ -22,6 +22,13 @@ from ofd.brand_claims import brands_touched, latest_review_states
 from ofd.review.gitdata import ENTITY_FILES
 
 HOLD_LABEL = "hold"
+# Shown in the PR list on every PR whose Auto-merge check passes, in `on` mode only
+# (``merge.sync_label``). It reports the check; it never decides anything.
+AUTOMERGE_LABEL = "auto-merge"
+AUTOMERGE_LABEL_COLOR = "0e8a16"
+AUTOMERGE_LABEL_DESCRIPTION = (
+    "Passes every auto-merge check; merges in the next nightly sweep unless labelled hold"
+)
 OVERRIDE_LABELS = (
     "sustainability-verified",
     "uuid-removal-ok",

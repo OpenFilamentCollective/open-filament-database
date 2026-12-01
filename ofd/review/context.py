@@ -99,18 +99,30 @@ def build_context(
 
 MAX_PROOF_LINES = 60
 
+# Pointer segments the model never judges: UUID continuity is checked by CI
+# (`ofd uuid check`, `ofd uuid continuity`), which understands moves and merges.
+UUID_SEGMENTS = {"uuid", "moved_from"}
+
+
+def is_uuid_pointer(pointer: str) -> bool:
+    """``/uuid``, ``/0/uuid``, ``/moved_from``, ``/moved_from/1``..."""
+    return bool(UUID_SEGMENTS & set((pointer or "").strip("/").split("/")))
+
 
 def values_section(leaves) -> str:
     """The "Values to prove" and "Needs a maintainer" lists for proof mode.
 
     ``leaves`` are ``ofd.automerge.proof.Leaf``; ``classify`` decides which a script can
     check. The model only proposes sources for the first list; it must not research
-    the second.
+    the second. ``uuid`` and ``moved_from`` values are left out of the "Judged by you
+    alone" list: CI owns them.
     """
     from ofd.automerge.proof import HUMAN, JUDGED, OFFICIAL_WIKIS, PROVABLE, classify
 
     provable = [leaf for leaf in leaves if classify(leaf) == PROVABLE]
-    judged = [leaf for leaf in leaves if classify(leaf) == JUDGED]
+    judged = [
+        leaf for leaf in leaves if classify(leaf) == JUDGED and not is_uuid_pointer(leaf.pointer)
+    ]
     human = [leaf for leaf in leaves if classify(leaf) == HUMAN]
     if not leaves:
         return ""

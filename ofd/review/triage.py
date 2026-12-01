@@ -12,19 +12,27 @@ the model doesn't always listen, so this is the safety net:
   parameters are stripped on merge by ``style_data.py``, so they're never news.
 - ``clean_summary`` drops the same kinds of sentence from the summary, plus "I
   couldn't reach the page" (the script lists unreadable sources itself).
+- Anything about ``uuid`` or ``moved_from`` is dropped: a diff can't tell a move from
+  a lost UUID, and CI checks them (``ofd uuid check``, ``ofd uuid continuity``) (#877).
+- A finding or summary that cites a TDS or SDS gets a link to it (#940): the
+  entity's own or its filament's sheet URL at head. A finding that can't be linked is
+  dropped unless it is an error.
 - ``verify_enrichments`` re-checks every proposed value with the same rules
   ``ofd enrich`` uses before it becomes a suggestion: the page loads, the quote is
   on it, the value is in the quote, the GTIN's check digit holds, the store exists.
 """
 
 import re
-from pathlib import Path
+import subprocess
+from pathlib import Path, PurePosixPath
 
 from ofd.enrich import verify as rules
 from ofd.enrich.verify import Fetcher, normalize, number_in
 from ofd.review.checks import ENRICHABLE
-from ofd.review.gitdata import ChangedFile
+from ofd.review.context import is_uuid_pointer
+from ofd.review.gitdata import ChangedFile, TreeReader
 from ofd.review.jsonlines import resolve
+from ofd.review.render import md_link, safe_url
 from ofd.review.sustainability import is_sourced_pointer
 
 # A finding that only asks someone else to do the checking.
@@ -35,6 +43,22 @@ _ASKS_TO_CHECK = re.compile(
     re.IGNORECASE,
 )
 _TRACKING = re.compile(r"tracking param|utm_|gclid|gad_|gbraid|stkn", re.IGNORECASE)
+_ABOUT_UUID = re.compile(r"\buuid(?:s|v\d)?\b|\bmoved_from\b", re.IGNORECASE)
+UUID_REASON = "UUIDs are checked by the uuid continuity workflow"
+
+# A citation of a technical (TDS) or safety (SDS) data sheet, and which field holds it.
+_CITES_SHEET = {
+    "data_sheet_url": re.compile(
+        r"\bTDS(?:s|es)?\b|(?<!safety )\bdata[\s-]?sheets?\b", re.IGNORECASE
+    ),
+    "safety_sheet_url": re.compile(
+        r"\bM?SDS(?:s|es)?\b|\bsafety (?:data )?sheets?\b", re.IGNORECASE
+    ),
+}
+_SHEET_LABEL = {"data_sheet_url": "datasheet", "safety_sheet_url": "safety sheet"}
+_SHEET_TITLE = {"data_sheet_url": "Datasheets", "safety_sheet_url": "Safety sheets"}
+_HAS_LINK = re.compile(r"https?://|\]\(", re.IGNORECASE)
+MAX_SUMMARY_SHEETS = 5
 
 _KNOWN_FIELDS = (
     rules.TEMPERATURE_FIELDS
@@ -69,11 +93,15 @@ def _about_empty_field(finding: dict, change: ChangedFile | None) -> bool:
 def drop_reason(finding: dict, change: ChangedFile | None) -> str | None:
     """Why a model finding shouldn't be posted, or None to keep it."""
     pointer = finding.get("pointer") or ""
+    message = finding.get("message") or ""
+    # Whatever the evidence: the diff shows a move as a delete plus an add, so only the
+    # continuity check, which sees both trees whole, can judge a UUID (#877).
+    if is_uuid_pointer(pointer) or _ABOUT_UUID.search(message):
+        return UUID_REASON
     # Evidence-backed findings are judged by a script, and sustainability and mechanical
     # findings feed the gate: neither is ever dropped here.
     if finding.get("evidence") or is_sourced_pointer(pointer):
         return None
-    message = finding.get("message") or ""
     if _TRACKING.search(message):
         return "tracking parameters are stripped on merge"
     if _about_empty_field(finding, change):
@@ -83,12 +111,79 @@ def drop_reason(finding: dict, change: ChangedFile | None) -> str | None:
     return None
 
 
-def filter_findings(findings: list[dict], changes: list[ChangedFile]) -> tuple[list, list]:
-    """``(kept, dropped)``; each dropped item is ``{**finding, "dropped": reason}``."""
+def _cited_sheets(text: str) -> list[str]:
+    """``data_sheet_url`` / ``safety_sheet_url``: the sheets ``text`` refers to."""
+    return [field for field, cites in _CITES_SHEET.items() if cites.search(text)]
+
+
+def _filament_path(path: str) -> str | None:
+    """The filament.json a file belongs to (itself, for a filament)."""
+    parts = PurePosixPath(path).parts
+    if len(parts) < 5 or parts[0] != "data":
+        return None
+    return "/".join(parts[:4]) + "/filament.json"
+
+
+def _head_json(path: str, by_path: dict, head: TreeReader | None) -> dict:
+    """``path`` at the PR's head: from the changed files, else from the head tree."""
+    if path in by_path:
+        doc = by_path[path].after
+    elif head is not None:
+        try:
+            doc = head.json(path)
+        except (subprocess.CalledProcessError, OSError):
+            doc = None
+    else:
+        doc = None
+    return doc if isinstance(doc, dict) else {}
+
+
+def link_sheets(
+    finding: dict, by_path: dict, head: TreeReader | None = None
+) -> tuple[dict, str | None]:
+    """``(finding, drop reason)``: one that cites a TDS/SDS but links nothing gets a link.
+
+    The link is the sheet URL of the finding's filament (its own, or its variant's or
+    spool's parent) at head. When there is none, a warning or note is dropped; an error
+    is kept, and so are findings with evidence or on sustainability data.
+    """
+    message = finding.get("message") or ""
+    evidence = finding.get("evidence") if isinstance(finding.get("evidence"), dict) else {}
+    fields = _cited_sheets(message)
+    if not fields or safe_url(evidence.get("source_url")) or _HAS_LINK.search(message):
+        return finding, None
+    filament = _filament_path(finding.get("path") or "")
+    doc = _head_json(filament, by_path, head) if filament else {}
+    links: dict[str, str] = {}
+    for field in fields:
+        link = md_link(_SHEET_LABEL[field], doc.get(field))
+        if link and doc.get(field) not in links:
+            links[doc.get(field)] = link
+    if links:
+        return {**finding, "message": f"{message.rstrip()} ({', '.join(links.values())})"}, None
+    if (
+        finding.get("severity") == "error"
+        or finding.get("evidence")
+        or is_sourced_pointer(finding.get("pointer") or "")
+    ):
+        return finding, None
+    return finding, "cites a datasheet without linking it"
+
+
+def filter_findings(
+    findings: list[dict], changes: list[ChangedFile], head: TreeReader | None = None
+) -> tuple[list, list]:
+    """``(kept, dropped)``; each dropped item is ``{**finding, "dropped": reason}``.
+
+    ``head`` is the PR's head tree, read for the parent filament of a finding that
+    cites its datasheet when that filament.json isn't among the changed files.
+    """
     by_path = {c.path: c for c in changes}
     kept, dropped = [], []
     for finding in findings:
         reason = drop_reason(finding, by_path.get(finding.get("path")))
+        if not reason:
+            finding, reason = link_sheets(finding, by_path, head)
         if reason:
             dropped.append({**finding, "dropped": reason})
         else:
@@ -105,7 +200,8 @@ _SUMMARY_NOISE = re.compile(
     r"|\bthe empty\b|\bfound no\b|\bnothing to propose\b|\bcould be sourced\b"
     r"|\bnone (?:are|were|is) (?:proposed|suggested)\b"
     r"|\b(?:have|has|did) not (?:proposed|suggested)\b"
-    r"|tracking param",
+    r"|tracking param"
+    r"|\buuid(?:s|v\d)?\b|\bmoved_from\b",
     re.IGNORECASE,
 )
 # Sentences, and the clauses of a sentence joined by "; ".
@@ -120,6 +216,41 @@ def clean_summary(text: str) -> str:
         return text.strip()
     out = " ".join(p if p.endswith((".", "!", "?")) else p + "." for p in kept)
     return out
+
+
+def link_summary_sheets(
+    text: str, changes: list[ChangedFile], head: TreeReader | None = None
+) -> str:
+    """The summary, plus links to the sheets it cites without linking any.
+
+    The links are the ``data_sheet_url`` (or ``safety_sheet_url``) of the filaments the
+    PR touches, at head: deduplicated, at most ``MAX_SUMMARY_SHEETS`` of each.
+    """
+    fields = _cited_sheets(text or "")
+    if not fields or _HAS_LINK.search(text):
+        return text
+    by_path = {c.path: c for c in changes}
+    filaments = list(dict.fromkeys(f for c in changes if (f := _filament_path(c.path))))
+    if head is not None:
+        try:
+            head.prefetch([f for f in filaments if f not in by_path])
+        except (subprocess.CalledProcessError, OSError):
+            pass  # each read below then falls back to "no link"
+    docs = [(path, _head_json(path, by_path, head)) for path in filaments]
+    lines = []
+    for field in fields:
+        links: dict[str, str] = {}
+        for path, doc in docs:
+            url = doc.get(field)
+            name = str(doc.get("name") or doc.get("id") or PurePosixPath(path).parent.name)
+            link = md_link(name, url)
+            if link and url not in links:
+                links[url] = link
+            if len(links) == MAX_SUMMARY_SHEETS:
+                break
+        if links:
+            lines.append(f"{_SHEET_TITLE[field]}: {', '.join(links.values())}.")
+    return "\n\n".join([text.rstrip(), *lines]) if lines else text
 
 
 def verify_enrichment(enrichment: dict, fetcher: Fetcher, stores_dir: Path) -> str | None:

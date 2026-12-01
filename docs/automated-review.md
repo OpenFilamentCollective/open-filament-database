@@ -4,19 +4,23 @@ Every pull request gets one comment from the bot, updated on each push. It stick
 
 ## What it checks
 
-1. **Scripts** check every changed file against the mistakes maintainers kept fixing by hand: template temperatures, a datasheet link that is really a shop page, a multi-colour spool with one hex, a changed `id` or UUID, and similar. 🔴 means wrong, 🟡 very likely wrong, 🔵 worth a look.
+1. **Scripts** check every changed file against the mistakes maintainers kept fixing by hand: template temperatures, a datasheet link that is really a shop page, a multi-colour spool with one hex, a changed `id`, and similar. 🔴 means wrong, 🟡 very likely wrong, 🔵 worth a look.
+   - UUIDs and `moved_from` are not part of the review. The `Validate data - uuids` and `Validate data - uuid continuity` checks own them, because they understand moves and merges and the diff doesn't.
 2. **History**: a value being set back to one another contributor already replaced shows up as going "back and forth".
 3. **The AI review** reads the diff and the sources the PR links to, and looks up data the PR left empty.
    - Anything it finds arrives as a suggestion. **Commit suggestion** applies it, and a script has already re-fetched its source.
    - When it finds nothing, it says nothing.
    - It never asks contributors to fill in fields, or to "confirm" a page. It opens the page itself.
    - Its findings are opinions unless a script verified them against the brand's site.
+   - Whatever it cites from a datasheet or page is linked. A finding that cites one without a link is dropped, unless it is a 🔴 error.
 
 Committing the bot's own suggestions doesn't trigger another AI pass: the last one is carried forward.
 
 ## Auto-merge
 
 The **Auto-merge** check decides. Eligible PRs merge once a night, at 22:00 Copenhagen time, before the 00:00 import, if every check has been green for at least an hour by then. A PR that becomes eligible after 21:00 waits for the next night. Adding the `hold` label stops it.
+
+While a PR passes the check, it also carries the green `auto-merge` label, so the PR list shows what merges in the next nightly sweep. The bot adds and removes the label, only when auto-merge is `on` (not in shadow mode). A merged PR keeps it. The label only reflects the check and decides nothing; removing it by hand doesn't stop a merge. Use `hold` for that.
 
 | The PR... | Bar |
 |---|---|
@@ -42,5 +46,6 @@ A PR that changes the rules themselves (the schemas, `ofd/review/sustainability.
 - `/review` (maintainers): run a fresh AI review.
 - `ai-review` label: the same.
 - `hold` label: stop auto-merge.
+- `auto-merge` label: set by the bot, see [Auto-merge](#auto-merge).
 
 Known gaps are listed in [ai-review-known-issues.md](ai-review-known-issues.md).

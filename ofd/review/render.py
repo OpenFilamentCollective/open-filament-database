@@ -32,6 +32,42 @@ def quiet(text) -> str:
     return re.sub(r"@(?=[A-Za-z0-9])", "@\u2060", str(text))
 
 
+# Characters that would end a markdown link target early, or let `quiet` break it.
+_URL_UNSAFE = re.compile(r"[\s()<>\[\]`\"@]")
+_URL_PARTS = re.compile(
+    r"(https?://)([^/?#\s()<>\[\]`\"@]+)((?:[/?#].*)?)", re.IGNORECASE | re.DOTALL
+)
+
+
+def safe_url(url) -> str | None:
+    """``url`` escaped for a markdown link target, or None if it isn't http(s).
+
+    URLs come from the model or the PR: a ``)`` or a space would end the link early and
+    let the rest of the text through as markdown, and ``quiet`` would mangle an ``@``.
+    """
+    match = _URL_PARTS.fullmatch(url.strip()) if isinstance(url, str) else None
+    if not match:
+        return None
+    scheme, host, rest = match.groups()
+    return scheme + host + _URL_UNSAFE.sub(lambda m: f"%{ord(m.group()):02X}", rest)
+
+
+def md_link(label: str, url) -> str:
+    """``[label](url)``, or "" when ``url`` isn't a safe http(s) link."""
+    target = safe_url(url)
+    if not target:
+        return ""
+    text = re.sub(r"([\\\[\]])", r"\\\1", quiet(label))
+    return f"[{text}]({target})"
+
+
+def source_link(finding: dict) -> str:
+    """`` · [source](url)`` for a finding whose evidence names its page."""
+    evidence = finding.get("evidence")
+    link = md_link("source", evidence.get("source_url")) if isinstance(evidence, dict) else ""
+    return f" · {link}" if link else ""
+
+
 def parse_spend(body: str) -> float:
     match = SPEND.search(body or "")
     return float(match.group(1)) if match else 0.0
@@ -101,6 +137,7 @@ def inline_comments(
                 "line": line,
                 "side": "RIGHT",
                 "body": f"{ICONS.get(finding['severity'], '')} {quiet(finding['message'])}"
+                + source_link(finding)
                 + finding_tag(finding, verdicts),
             }
         )
@@ -146,6 +183,7 @@ def ai_section(result: dict) -> str:
     verdicts = verdict_map(result)
     lines += [
         _bullet(f["severity"], f["path"], f["message"], f.get("pointer", ""))
+        + source_link(f)
         + finding_tag(f, verdicts)
         for f in _sorted(result.get("not_placed") or [], "severity")
     ]
@@ -173,7 +211,7 @@ def ai_section(result: dict) -> str:
             lines.append(f"`{enrichment['path']}`, {why}:")
             lines.append(_value_line(enrichment))
         lines += ["", "</details>", ""]
-    lines.append(f"<sub>{model.get('model')} · ${model.get('cost_usd', 0):.2f}</sub>")
+    lines.append(f"<sub>${model.get('cost_usd', 0):.2f}</sub>")
     return "\n".join(lines + [AI_END])
 
 

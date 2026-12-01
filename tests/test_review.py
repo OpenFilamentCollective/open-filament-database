@@ -111,6 +111,63 @@ def test_changed_id_is_an_error(repo):
     _, findings = review(repo, base, head)
     assert rules(findings) == ["identity_changed"]
     assert findings[0].level == "error"
+    assert findings[0].pointer == "/id"
+
+
+UUID_A = "1a1e7651-0000-4000-8000-000000000001"
+UUID_B = "5d65d84c-830a-4a8f-afe6-b8fbce4f7cb0"
+
+
+def test_uuid_changes_are_left_to_the_continuity_check(repo):
+    """#877: the review can't tell a lost UUID from one recorded in `moved_from`."""
+    path = f"{PLA}/basic/filament.json"
+    repo.write(path, filament(uuid=UUID_A))
+    base = repo.commit()
+    repo.write(path, filament(uuid=UUID_B, moved_from=[UUID_A]))
+    head = repo.commit()
+    assert review(repo, base, head)[1] == []
+
+
+def test_deleting_or_moving_an_entity_is_not_a_finding(repo):
+    """With --no-renames every move is a delete: #877 got 9 false warnings for merges."""
+    old = f"{PLA}/silk/aluminum_silver/variant.json"
+    repo.write(old, {"id": "aluminum_silver", "name": "Aluminum Silver", "uuid": UUID_B})
+    repo.write(f"{PLA}/basic/black/variant.json", {"id": "black", "name": "Black"})
+    base = repo.commit()
+    (repo.path / old).unlink()
+    (repo.path / f"{PLA}/basic/black/variant.json").unlink()
+    repo.write(
+        f"{PLA}/silk/aluminium_silver/variant.json",
+        {
+            "id": "aluminium_silver",
+            "name": "Aluminium Silver",
+            "uuid": UUID_A,
+            "moved_from": [UUID_B],
+        },
+    )
+    head = repo.commit()
+    changes, findings = review(repo, base, head)
+    assert sorted(c.status for c in changes) == ["A", "D", "D"]
+    assert [f for f in findings if f.level != "hint"] == []
+
+
+def test_uuid_and_moved_from_are_not_for_the_model_to_judge():
+    from ofd.automerge.proof import Leaf
+    from ofd.review.context import values_section
+
+    path = f"{PLA}/silk/aluminium_silver/variant.json"
+    leaves = [
+        Leaf(path, "/moved_from", "add", None, [UUID_B], "variant", "M"),
+        Leaf(path, "/moved_from/1", "add", None, UUID_B, "variant", "M"),
+        Leaf(path, "/name", "modify", "Silver", "Aluminium Silver", "variant", "M"),
+    ]
+    from ofd.automerge.proof import JUDGED, classify
+
+    assert {classify(leaf) for leaf in leaves} == {JUDGED}  # proof.py is unchanged
+    text = values_section(leaves)
+    judged = text.split("## Judged by you alone", 1)[1]
+    assert "`/name`" in judged
+    assert "moved_from" not in text
 
 
 def test_collapsed_multicolor_hex_is_flagged_once(repo):
@@ -357,6 +414,92 @@ def test_spend_marker_round_trips():
 
     text = summary({"pr": 1, "head_sha": "a" * 40, "findings": [], "spent_usd": 1.5})
     assert parse_spend(text) == 1.5
+
+
+def test_the_footer_shows_the_cost_but_not_the_model():
+    text = summary(
+        {
+            "pr": 1,
+            "head_sha": "a" * 40,
+            "findings": [],
+            "spent_usd": 0.02,
+            "model": {
+                "model": "claude-haiku-5-5",
+                "cost_usd": 0.02,
+                "summary": "Fine.",
+                "findings": [],
+            },
+        }
+    )
+    assert "<sub>$0.02</sub>" in text
+    assert "claude-haiku" not in text
+    assert "<!-- ofd-ai-review:spent=0.02 -->" in text
+
+
+NEBULA_TDS = "https://example.com/nebula 607 (TDS).pdf"
+
+
+def nebula_finding(path, **extra):
+    return {
+        "path": path,
+        "pointer": "/min_bed_temperature",
+        "severity": "warning",
+        "message": "The TDS gives a 60-80 °C bed, not 0-50.",
+        "evidence": {"source_url": NEBULA_TDS, "quote": "Bed 60-80 °C", "value": 60},
+        **extra,
+    }
+
+
+def test_a_findings_source_is_linked_inline_and_in_the_summary(repo):
+    """#940: the Nebula finding had evidence, but the comment showed no link."""
+    changes = _added_filament(repo, filament(min_bed_temperature=0))
+    path = f"{PLA}/basic/filament.json"
+    comments, _ = inline_comments({"findings": [nebula_finding(path)]}, None, changes)
+    link = "[source](https://example.com/nebula%20607%20%28TDS%29.pdf)"
+    assert f"not 0-50. · {link}" in comments[0]["body"]
+
+    text = summary(
+        {
+            "pr": 1,
+            "head_sha": "a" * 40,
+            "findings": [],
+            "model": {"model": "m", "cost_usd": 0, "summary": "", "findings": [{}]},
+            "not_placed": [nebula_finding("data/elsewhere.json")],
+        }
+    )
+    assert f"not 0-50. · {link}" in text
+
+
+def test_only_safe_http_links_are_rendered():
+    from ofd.review.render import md_link, safe_url
+
+    assert safe_url("javascript:alert(1)") is None
+    assert safe_url("https://evil.example@brand.example/x") is None
+    assert safe_url("https://x.example/a) [click](https://evil") == (
+        "https://x.example/a%29%20%5Bclick%5D%28https://evil"
+    )
+    assert safe_url("https://x.example/@user") == "https://x.example/%40user"
+    assert md_link("PLA [Silk]", "https://x.example/tds.pdf") == (
+        "[PLA \\[Silk\\]](https://x.example/tds.pdf)"
+    )
+    assert md_link("x", "ftp://x.example/") == ""
+
+
+def test_a_datasheet_finding_on_a_colour_links_its_filaments_tds(repo):
+    """The parent filament.json isn't in the PR, so it is read from the head tree."""
+    from ofd.review.triage import filter_findings
+
+    tds = "https://acme.example/pla-basic-tds.pdf"
+    repo.write(f"{PLA}/basic/filament.json", filament(data_sheet_url=tds))
+    base = repo.commit()
+    variant = f"{PLA}/basic/black/variant.json"
+    repo.write(variant, {"id": "black", "name": "Black", "color_hex": "#000000"})
+    head = repo.commit()
+    changes, _ = changed_files(repo.path, base, head)
+    note = {"path": variant, "severity": "note", "message": "The datasheet calls it Jet Black."}
+    kept, dropped = filter_findings([note], changes, TreeReader(repo.path, head))
+    assert dropped == []
+    assert kept[0]["message"] == f"The datasheet calls it Jet Black. ([datasheet]({tds}))"
 
 
 def test_model_findings_go_inline_only_on_diff_lines(repo):
