@@ -52,7 +52,9 @@ on:
     workflows: [ AI review ]
     types: [ completed ]
   pull_request_target:
-    types: [ labeled, unlabeled, converted_to_draft, ready_for_review ]
+    # `edited`: ticking the contribution-terms box (E23) only changes the description,
+    # which makes no commit and no new AI review; only description edits re-evaluate.
+    types: [ labeled, unlabeled, converted_to_draft, ready_for_review, edited ]
   schedule:
     - cron: "*/10 18-23 * * *"
     - cron: "*/10 0-4 * * *"
@@ -94,6 +96,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR_EVENT: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          BODY_CHANGED: ${{ github.event.changes.body != null }}
           PR_INPUT: ${{ inputs.pr }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
@@ -101,7 +105,9 @@ jobs:
           case "$EVENT" in
             schedule) stop "Sweep run." ;;
             workflow_dispatch) [ -n "$PR_INPUT" ] || stop "Sweep run."; pr="$PR_INPUT" ;;
-            pull_request_target) pr="$PR_EVENT" ;;
+            pull_request_target)
+              [ "$ACTION" != edited ] || [ "$BODY_CHANGED" = true ] || stop "Only the title or base changed."
+              pr="$PR_EVENT" ;;
             workflow_run)
               # pull_request_target runs carry no PR number; the review's artifact does.
               pr=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \

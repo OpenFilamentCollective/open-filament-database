@@ -86,7 +86,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 				// Persist newly-discovered terminal states the webhook may have missed.
 				if (uuid && (status === 'merged' || status === 'closed') && cached?.status !== status) {
-					updateStatus(uuid, status);
+					updateStatus(uuid, status, pr.closed_at);
 				}
 
 				statuses[prNumber] = status;

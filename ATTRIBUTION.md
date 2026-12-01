@@ -31,7 +31,7 @@ If you can, also invite your users to contribute, for example: "Missing or wrong
 | Flat | [![Filament data from Open Filament Database](docs/badges/ofd-badge-flat.svg)](https://openfilamentdatabase.org) | READMEs and docs |
 
 ```html
-<a href="https://openfilamentdatabase.org"><img src="https://api.openfilamentdatabase.org/credit/ofd-badge-light.svg" alt="Filament data from Open Filament Database"></a>
+<a href="https://openfilamentdatabase.org"><img src="https://api.openfilamentdatabase.org/credit/ofd-badge-light.svg" alt="Filament data from Open Filament Database" width="221" height="44"></a>
 ```
 
 ```markdown

@@ -366,6 +366,8 @@ export async function getPullRequest(
 	merged: boolean;
 	/** ISO timestamp of the merge, or null when the PR is not merged. */
 	merged_at: string | null;
+	/** ISO timestamp of the merge or close, or null while the PR is open. */
+	closed_at: string | null;
 	html_url: string;
 	/** Head branch name, so callers can tell an amendable branch from a deleted one. */
 	head_ref: string | null;
@@ -384,6 +386,7 @@ export async function getPullRequest(
 		state: pr.state,
 		merged: pr.merged === true,
 		merged_at: pr.merged_at ?? null,
+		closed_at: pr.closed_at ?? null,
 		html_url: pr.html_url,
 		head_ref: pr.head?.ref ?? null
 	};

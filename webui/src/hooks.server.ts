@@ -2,6 +2,7 @@ import { copyFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { env } from '$env/dynamic/public';
 import { installServerLogCapture } from '$lib/server/debugLog';
+import { startRetentionJob } from '$lib/server/submissionRetention';
 
 // Install server-side log capture as early as possible so all output is buffered
 if (process.env.PUBLIC_DEBUG === 'true') {
@@ -93,4 +94,6 @@ if (env.PUBLIC_API_BASE_URL) {
 }
 if (process.env.ANON_BOT_ENABLED === 'true') {
 	console.log(`[env] Bot submissions: enabled`);
+	// Submitter emails are deleted 6 months after their PR closes (contribution terms, term 5).
+	startRetentionJob();
 }

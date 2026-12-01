@@ -27,7 +27,7 @@ def _svg_size(svg_path: Path) -> tuple[int, int]:
 
 
 def _redirect_html() -> str:
-    """The credit page lives on the main site; keep this URL working by redirecting."""
+    """The credit page lives on the main site; send anyone who opens this folder there."""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -37,7 +37,7 @@ def _redirect_html() -> str:
 <link rel="canonical" href="{CREDIT_PAGE_URL}">
 </head>
 <body>
-<p>The credit kit has moved to <a href="{CREDIT_PAGE_URL}">{CREDIT_PAGE_URL}</a>.</p>
+<p>The credit kit is at <a href="{CREDIT_PAGE_URL}">{CREDIT_PAGE_URL}</a>.</p>
 </body>
 </html>
 """

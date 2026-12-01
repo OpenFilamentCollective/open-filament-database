@@ -227,10 +227,13 @@ def evaluate(s: Snapshot, at_merge: bool = False) -> Eligibility:
         check("E20", waited, f"eligible since {s.eligible_since}")
     author = (s.pr.get("user") or {}).get("login", "")
     check("E21", author.lower() not in {u.lower() for u in s.blocked_users}, f"author {author}")
+    terms_ok = terms_accepted(s.pr.get("body"), (s.pr.get("user") or {}).get("type"))
     check(
         "E23",
-        terms_accepted(s.pr.get("body"), (s.pr.get("user") or {}).get("type")),
-        "the author accepted the contribution terms",
+        terms_ok,
+        "the author accepted the contribution terms"
+        if terms_ok
+        else "no ticked contribution-terms box in the description",
     )
 
     items.sort(key=lambda i: int(i.id[1:]))

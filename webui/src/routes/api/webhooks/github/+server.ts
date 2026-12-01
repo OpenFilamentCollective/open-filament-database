@@ -88,7 +88,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	if (!pr) return json({ ok: true });
 
-	if (action !== 'closed') {
+	if (action !== 'closed' && action !== 'reopened') {
 		return json({ ok: true });
 	}
 
@@ -102,12 +102,18 @@ export const POST: RequestHandler = async ({ request }) => {
 		return json({ ok: true });
 	}
 
+	// A reopened PR is open again: stop its retention clock and keep the email for notifications.
+	if (action === 'reopened') {
+		updateStatus(uuid, 'open');
+		return json({ ok: true, uuid, event: 'reopened' });
+	}
+
 	// 5. Determine if merged or just closed
 	const isMerged = pr.merged === true;
 	const webhookEvent = isMerged ? ('merged' as const) : ('closed' as const);
 
 	// 6. Update status in store
-	updateStatus(uuid, isMerged ? 'merged' : 'closed');
+	updateStatus(uuid, isMerged ? 'merged' : 'closed', pr.closed_at);
 
 	// 7. Fire external webhook (fire-and-forget)
 	sendWebhook({

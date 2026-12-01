@@ -40,6 +40,11 @@ def main() -> int:
     if accepted(os.environ.get("PR_BODY"), os.environ.get("PR_AUTHOR_TYPE")):
         print("The contribution terms were accepted.")
         return 0
+    # The ::error:: line shows as an annotation on the check, not only in the log.
+    print(
+        "::error title=Contribution terms::Tick the contribution-terms box in the pull "
+        "request description."
+    )
     print(
         "Please accept the contribution terms: add this line to the pull request description "
         "and tick it.\n\n"

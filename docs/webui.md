@@ -624,11 +624,14 @@ Create a GitHub pull request from pending changes.  Requires GitHub OAuth authen
     "changes": [...],
     "images": { ... },
     "title": "Optional PR title",
-    "description": "Optional PR description"
+    "description": "Optional PR description",
+    "acceptedTerms": "1.0"
   }
   ```
 
+- **`acceptedTerms`**: required. The [contribution terms](contribution-terms/v1.0.md) version the user ticked the box for; it must be the current one (`CONTRIBUTION_TERMS_VERSION` in `src/lib/contributionTerms.ts`). The PR body records it.
 - **Response**: `{ "success": true, "prUrl": "...", "prNumber": 123 }`
+- **Error 400**: Missing or outdated `acceptedTerms`, or no changes.
 - **Error 401**: Not authenticated.
 - **Behaviour**: Forks the upstream repo (idempotent), creates a timestamped branch, builds a Git tree from changes, creates a commit, and opens a PR.
 
@@ -638,7 +641,7 @@ Create a GitHub pull request from pending changes.  Requires GitHub OAuth authen
 
 #### POST `/api/anon/submit`
 
-Submit changes anonymously via a bot account.  Only available when the anonymous bot feature is enabled.
+Submit changes through the bot account, signed in with SimplyPrint; the PR doesn't show the user's name.  Only available when the anonymous bot feature is enabled.
 
 - **Request body**:
 
@@ -648,15 +651,18 @@ Submit changes anonymously via a bot account.  Only available when the anonymous
     "images": { ... },
     "title": "Optional",
     "description": "Optional",
-    "email": "Optional, never stored by webui"
+    "amendUuid": "Optional: add to this open submission instead of opening a new PR",
+    "acceptedTerms": "1.0"
   }
   ```
 
+- **`acceptedTerms`**: required, as for `/api/github/create-pr`. Checked before the rate limit.
 - **Response**: `{ "success": true, "uuid": "...", "prUrl": "...", "prNumber": 123 }`
+- **Error 400**: Missing or outdated `acceptedTerms`, invalid JSON, or no changes.
 - **Error 422**: Validation errors found — includes `validation` object.
 - **Error 429**: Rate limited — includes `Retry-After` header.
 - **Rate limit**: Per-IP sliding window, default 5 submissions per hour.
-- **Privacy**: Email is only forwarded in the outgoing webhook and is never persisted.
+- **Privacy**: The email address on the user's SimplyPrint account is stored with the submission (Postgres `submissions` table) to send merged/closed/changes-requested emails and to check that only the same account adds to a submission. It is cleared, with the stored changes, 6 months after the PR is merged or closed (`src/lib/server/submissionRetention.ts`).
 
 #### GET `/api/anon/status/[uuid]`
 

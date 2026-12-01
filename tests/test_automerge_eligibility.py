@@ -100,12 +100,12 @@ BREAKS = {
     "E19": _set(["merged_tree_errors"], ["`ofd validate`: 1 error"]),
     "E20": _set(["eligible_since"], NOW - timedelta(minutes=30)),
     "E21": _set(["blocked_users"], {"Contributor"}),
-    "E23": _set(["pr", "body"], "No terms here."),
     "E22": lambda s: (
         s.leaves.append(Leaf(NEW_VARIANT, "", "add", None, {"name": "Red"}, "variant", "A")),
         s.raw_diff.append(("A", "000000", "100644", NEW_VARIANT)),
         s.review["model"].update(findings=[{"path": NEW_VARIANT, "severity": "error"}]),
     ),
+    "E23": _set(["pr", "body"], "No terms here."),
 }
 
 

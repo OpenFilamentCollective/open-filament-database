@@ -10,6 +10,7 @@
  * open (notifications, adding to the submission). They're cleared RETENTION_DAYS after the
  * PR is merged or closed, as the contribution terms and the editor promise. The row itself
  * (UUID, PR number, status) has no personal data and stays, so status lookups keep working.
+ * Scheduling lives in submissionRetention.ts.
  */
 import { getPool, ensureTablesOnce } from './db';
 
@@ -73,12 +74,21 @@ export async function getEmailByUuidFromDb(uuid: string): Promise<string | undef
 	return result.rows[0]?.email || undefined;
 }
 
-export function updateStatus(uuid: string, status: 'merged' | 'closed' | 'changes_requested'): void {
+/**
+ * Record a PR's new state. `closedAt` is when GitHub says it was merged or closed, if known;
+ * otherwise now. The first close time is kept; reopening (back to `open`) or a review asking
+ * for changes on an open PR clears it.
+ */
+export function updateStatus(
+	uuid: string,
+	status: 'open' | 'merged' | 'closed' | 'changes_requested',
+	closedAt?: string | null
+): void {
 	const record = submissions.get(uuid);
 	if (record) {
 		record.status = status;
 		if (status === 'merged' || status === 'closed') {
-			record.closedAt ??= new Date().toISOString();
+			record.closedAt ??= closedAt || new Date().toISOString();
 		} else {
 			record.closedAt = undefined;
 		}
@@ -86,6 +96,37 @@ export function updateStatus(uuid: string, status: 'merged' | 'closed' | 'change
 			console.warn('Failed to persist status:', err)
 		);
 	}
+}
+
+/** What ``reconcileOpenSubmissions`` needs to know about a PR; null if it doesn't exist. */
+export type PullRequestLookup = (
+	prNumber: number
+) => Promise<{ state: 'open' | 'closed'; merged: boolean; closed_at: string | null } | null>;
+
+/**
+ * Catch PRs that were merged or closed without the webhook reaching us, so their retention
+ * clock starts anyway. Checks every submission still recorded as open that's at least a day
+ * old. Returns how many it updated.
+ */
+export async function reconcileOpenSubmissions(
+	lookup: PullRequestLookup,
+	now: Date = new Date()
+): Promise<number> {
+	const dayAgo = now.getTime() - DAY_MS;
+	let updated = 0;
+	for (const record of submissions.values()) {
+		if (record.status === 'merged' || record.status === 'closed') continue;
+		if (new Date(record.createdAt).getTime() > dayAgo) continue;
+		try {
+			const pr = await lookup(record.prNumber);
+			if (pr?.state !== 'closed') continue;
+			updateStatus(record.uuid, pr.merged ? 'merged' : 'closed', pr.closed_at);
+			updated++;
+		} catch (err) {
+			console.warn(`[Submissions] Couldn't check PR #${record.prNumber}:`, (err as Error).message);
+		}
+	}
+	return updated;
 }
 
 /**
@@ -167,11 +208,8 @@ export async function loadFromDatabase(): Promise<void> {
 	}
 }
 
-// Load persisted data on module init, then apply the retention period now and once a day.
-loadFromDatabase()
-	.then(() => pruneExpired())
-	.catch(() => {});
-const pruneTimer = setInterval(() => {
-	pruneExpired().catch((err) => console.warn('Failed to prune expired submissions:', err));
-}, DAY_MS);
-pruneTimer.unref?.();
+// Load persisted data on module init. The retention job (submissionRetention.ts) runs
+// reconcileOpenSubmissions and pruneExpired after this, then daily.
+export const loaded = loadFromDatabase().catch((err) =>
+	console.warn('Failed to load submissions:', (err as Error).message)
+);

@@ -8,6 +8,7 @@ import {
 	getSubmission,
 	updateStatus,
 	pruneExpired,
+	reconcileOpenSubmissions,
 	RETENTION_DAYS
 } from '../submissionStore';
 
@@ -16,7 +17,13 @@ let n = 0;
 
 function submit(): string {
 	const uuid = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-	trackSubmission(uuid, 1000 + n, `https://example.com/pull/${1000 + n}`, '{"changes":[]}', 'a@example.com');
+	trackSubmission(
+		uuid,
+		1000 + n,
+		`https://example.com/pull/${1000 + n}`,
+		'{"changes":[]}',
+		'a@example.com'
+	);
 	return uuid;
 }
 
@@ -60,5 +67,44 @@ describe('submission retention', () => {
 		updateStatus(uuid, 'closed');
 		updateStatus(uuid, 'changes_requested');
 		expect(getSubmission(uuid)?.closedAt).toBeUndefined();
+	});
+
+	it("uses GitHub's close time when it's known", () => {
+		const uuid = submit();
+		updateStatus(uuid, 'closed', '2026-03-01T10:00:00Z');
+		expect(getSubmission(uuid)?.closedAt).toBe('2026-03-01T10:00:00Z');
+	});
+
+	it('stops the clock when the PR is reopened', () => {
+		const uuid = submit();
+		updateStatus(uuid, 'closed');
+		updateStatus(uuid, 'open');
+		expect(getSubmission(uuid)?.status).toBe('open');
+		expect(getSubmission(uuid)?.closedAt).toBeUndefined();
+	});
+
+	it('catches PRs closed without the webhook reaching us', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+		const merged = submit();
+		const stillOpen = submit();
+		const prOf = (uuid: string) => getSubmission(uuid)!.prNumber;
+		vi.setSystemTime(new Date('2026-01-03T00:00:00Z'));
+		const tooNew = submit();
+
+		const asked: number[] = [];
+		const updated = await reconcileOpenSubmissions(async (n) => {
+			asked.push(n);
+			return n === prOf(merged)
+				? { state: 'closed', merged: true, closed_at: '2026-01-02T12:00:00Z' }
+				: { state: 'open', merged: false, closed_at: null };
+		});
+
+		expect(updated).toBe(1);
+		expect(getSubmission(merged)?.status).toBe('merged');
+		expect(getSubmission(merged)?.closedAt).toBe('2026-01-02T12:00:00Z');
+		expect(getSubmission(stillOpen)?.status).toBe('open');
+		// Submissions less than a day old aren't looked up.
+		expect(asked).not.toContain(prOf(tooNew));
 	});
 });
