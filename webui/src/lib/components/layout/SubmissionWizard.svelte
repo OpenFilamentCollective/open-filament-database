@@ -272,7 +272,8 @@
 						<div class="rounded-md border border-muted bg-muted/30 p-3 text-xs text-muted-foreground">
 							<p>
 								We use the email address on your SimplyPrint account to tell you when this submission is merged,
-								closed or needs changes, and to let you add to it later. It isn't published. See SimplyPrint's
+								closed or needs changes, and to let you add to it later. It isn't published, and we delete it 6 months
+								after the pull request is merged or closed. See SimplyPrint's
 								<!-- eslint-disable svelte/no-navigation-without-resolve -- external link -->
 								<a href="https://simplyprint.io/legal/privacy" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline"
 									>privacy policy</a

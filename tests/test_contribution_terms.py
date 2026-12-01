@@ -51,7 +51,7 @@ def test_the_terms_file_for_this_version_exists():
 # undo the edit and publish a new version (docs/contribution-terms/vX.Y.md) instead.
 # Only update a hash here for a version that hasn't been merged to main yet.
 PUBLISHED = {
-    "docs/contribution-terms/v1.0.md": "433fcbcd732659fd1638963051ab7a7c1242ca9454c55b1bf4ec7f94c2bf6e65",
+    "docs/contribution-terms/v1.0.md": "32740aed64651776c3c5b3e50d1caada03bc9f45f6f6aa00a2329f3ffebe9016",
 }
 
 

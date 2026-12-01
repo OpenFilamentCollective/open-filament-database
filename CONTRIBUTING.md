@@ -27,7 +27,7 @@ When you submit a contribution, you agree to the **[contribution terms (version 
 2. **SimplyPrint may also use it under other terms**, so it can change how future versions are licensed. In return, SimplyPrint keeps OFD available under an open licence, and anything already published under MIT stays MIT.
 3. **You're allowed to share it.** Facts from datasheets and product pages are fine; copying a large part of another database, or someone else's text or photos, isn't.
 4. **Logos and trademarks belong to their owners.** Only submit a brand's official logo.
-5. **Contributions are public and permanent.** If you submit with SimplyPrint, your name isn't shown and your email address is only used for your submission.
+5. **Contributions are public and permanent.** If you submit with SimplyPrint, your name isn't shown, your email address is only used for your submission, and it's deleted 6 months after the pull request closes.
 6. **No obligation, no warranty.** Contributions may be edited, declined or removed later.
 
 This summary is for convenience: the [full terms](docs/contribution-terms/v1.0.md) are what apply. Questions? [Contact SimplyPrint](https://simplyprint.io/contact).

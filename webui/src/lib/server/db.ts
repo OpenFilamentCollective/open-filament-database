@@ -54,6 +54,17 @@ export async function ensureTables(): Promise<void> {
 	await p.query(`
 		ALTER TABLE submissions ADD COLUMN IF NOT EXISTS email TEXT
 	`);
+
+	// Migration: when the PR was merged or closed, which starts the retention clock
+	// (submissionStore.pruneExpired). Rows closed before this column existed get their
+	// submission time, the earliest the PR can have closed, so none is kept longer.
+	await p.query(`
+		ALTER TABLE submissions ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ
+	`);
+	await p.query(`
+		UPDATE submissions SET closed_at = created_at
+		WHERE closed_at IS NULL AND status IN ('merged', 'closed')
+	`);
 }
 
 let tablesReady = false;

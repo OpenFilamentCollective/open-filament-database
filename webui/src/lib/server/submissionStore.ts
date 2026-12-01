@@ -5,6 +5,11 @@
  *
  * Uses Postgres for persistence (via DATABASE_URL) with in-memory cache.
  * Falls back to in-memory only if DATABASE_URL is not set.
+ *
+ * Retention: the submitter's email and the stored changes are only needed while the PR is
+ * open (notifications, adding to the submission). They're cleared RETENTION_DAYS after the
+ * PR is merged or closed, as the contribution terms and the editor promise. The row itself
+ * (UUID, PR number, status) has no personal data and stays, so status lookups keep working.
  */
 import { getPool, ensureTablesOnce } from './db';
 
@@ -16,7 +21,12 @@ export interface SubmissionRecord {
 	status: 'open' | 'merged' | 'closed' | 'changes_requested';
 	changeData?: string; // Serialized ChangeExport JSON for deflation
 	email?: string; // Submitter email for notifications
+	closedAt?: string; // ISO 8601, when the PR was merged or closed
 }
+
+/** How long the email and stored changes are kept after the PR is merged or closed. */
+export const RETENTION_DAYS = 183; // 6 months
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // In-memory cache
 const submissions = new Map<string, SubmissionRecord>();
@@ -67,8 +77,46 @@ export function updateStatus(uuid: string, status: 'merged' | 'closed' | 'change
 	const record = submissions.get(uuid);
 	if (record) {
 		record.status = status;
-		persistStatus(uuid, status).catch((err) => console.warn('Failed to persist status:', err));
+		if (status === 'merged' || status === 'closed') {
+			record.closedAt ??= new Date().toISOString();
+		} else {
+			record.closedAt = undefined;
+		}
+		persistStatus(uuid, status, record.closedAt ?? null).catch((err) =>
+			console.warn('Failed to persist status:', err)
+		);
 	}
+}
+
+/**
+ * Clear the email and stored changes of submissions merged or closed more than
+ * RETENTION_DAYS ago, in memory and in Postgres. Returns how many in-memory records it cleared.
+ */
+export async function pruneExpired(now: Date = new Date()): Promise<number> {
+	const cutoff = new Date(now.getTime() - RETENTION_DAYS * DAY_MS);
+	let cleared = 0;
+	for (const record of submissions.values()) {
+		if (
+			record.closedAt &&
+			new Date(record.closedAt) < cutoff &&
+			(record.email || record.changeData)
+		) {
+			record.email = undefined;
+			record.changeData = undefined;
+			cleared++;
+		}
+	}
+
+	const pool = getPool();
+	if (pool) {
+		await ensureTablesOnce();
+		await pool.query(
+			`UPDATE submissions SET email = NULL, change_data = NULL
+			 WHERE closed_at < $1 AND (email IS NOT NULL OR change_data IS NOT NULL)`,
+			[cutoff.toISOString()]
+		);
+	}
+	return cleared;
 }
 
 // --- Postgres persistence ---
@@ -85,18 +133,24 @@ async function persistSubmission(record: SubmissionRecord): Promise<void> {
 	);
 }
 
-async function persistStatus(uuid: string, status: string): Promise<void> {
+async function persistStatus(uuid: string, status: string, closedAt: string | null): Promise<void> {
 	const pool = getPool();
 	if (!pool) return;
 	await ensureTablesOnce();
-	await pool.query('UPDATE submissions SET status = $1 WHERE uuid = $2', [status, uuid]);
+	// COALESCE keeps the first close time if the status is set to closed again.
+	await pool.query(
+		'UPDATE submissions SET status = $1, closed_at = CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE COALESCE(closed_at, $3::timestamptz) END WHERE uuid = $2',
+		[status, uuid, closedAt]
+	);
 }
 
 export async function loadFromDatabase(): Promise<void> {
 	const pool = getPool();
 	if (!pool) return;
 	await ensureTablesOnce();
-	const result = await pool.query('SELECT uuid, pr_number, pr_url, created_at, status, change_data, email FROM submissions');
+	const result = await pool.query(
+		'SELECT uuid, pr_number, pr_url, created_at, status, change_data, email, closed_at FROM submissions'
+	);
 	for (const row of result.rows) {
 		const record: SubmissionRecord = {
 			uuid: row.uuid,
@@ -105,12 +159,19 @@ export async function loadFromDatabase(): Promise<void> {
 			createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
 			status: row.status,
 			changeData: row.change_data || undefined,
-			email: row.email || undefined
+			email: row.email || undefined,
+			closedAt: row.closed_at instanceof Date ? row.closed_at.toISOString() : row.closed_at || undefined
 		};
 		submissions.set(record.uuid, record);
 		prNumberIndex.set(record.prNumber, record.uuid);
 	}
 }
 
-// Load persisted data on module init
-loadFromDatabase().catch(() => {});
+// Load persisted data on module init, then apply the retention period now and once a day.
+loadFromDatabase()
+	.then(() => pruneExpired())
+	.catch(() => {});
+const pruneTimer = setInterval(() => {
+	pruneExpired().catch((err) => console.warn('Failed to prune expired submissions:', err));
+}, DAY_MS);
+pruneTimer.unref?.();
