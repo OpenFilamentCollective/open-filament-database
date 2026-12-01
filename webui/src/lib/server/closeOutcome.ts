@@ -5,8 +5,8 @@
  * - **rejected**: they wrote a comment starting with "Reject" (any case), e.g. "Rejected:
  *   duplicate of #800". The rest of that comment is the reason.
  * - **returned**: no such comment, and there is feedback (feedback.ts). The contributor is
- *   sent the feedback and a link to fix it in the editor and resubmit. A suggestion a reviewer
- *   already committed counts as feedback here, but is reported as done rather than to fix.
+ *   sent the feedback and a link to fix it in the editor and resubmit. A suggestion already
+ *   committed to the PR counts as feedback here, but is reported as done rather than to fix.
  * - **closed**: anything else, e.g. the author or a bot closed it, or there was nothing to fix.
  */
 import { env as privateEnv } from '$env/dynamic/private';
@@ -16,6 +16,7 @@ import {
 	feedbackToText,
 	isWebEditorPr,
 	prKind,
+	type AppliedBy,
 	type PrFeedback
 } from '$lib/server/feedback';
 import { setOutcome, type PrOutcome, type PrOutcomeKind } from '$lib/server/prOutcomes';
@@ -54,20 +55,23 @@ export function classifyClose(opts: {
 }
 
 /**
- * The sticky PR comment for a returned PR. `itemCount` is what is left to fix; `appliedCount`
- * the suggestions a reviewer already committed, which are mentioned but not counted.
+ * The sticky PR comment for a returned PR. `itemCount` is what is left to fix; `applied` who
+ * committed each suggestion already in the PR (`AppliedBy`). Those are mentioned but not
+ * counted, and credited to a reviewer only when a reviewer made every one of them.
  */
 export function returnedComment(opts: {
 	kind: 'bot' | 'fork';
 	author: string;
 	itemCount: number;
-	appliedCount?: number;
+	applied?: AppliedBy[];
 	prNumber: number;
 	emailed: boolean;
 }): string {
 	const items = `${opts.itemCount} item${opts.itemCount === 1 ? '' : 's'} of feedback`;
-	const applied = opts.appliedCount
-		? ` ${opts.appliedCount} suggested change${opts.appliedCount === 1 ? ' was' : 's were'} already applied by a reviewer.`
+	const done = opts.applied ?? [];
+	const byReviewer = done.every((by) => by === 'reviewer') ? ' by a reviewer' : '';
+	const applied = done.length
+		? ` ${done.length} suggested change${done.length === 1 ? ' was' : 's were'} already applied${byReviewer}.`
 		: '';
 	const link = webuiUrl()
 		? `[Fix it in the web editor](${submissionUrl(opts.prNumber)})`
@@ -157,7 +161,7 @@ export async function handleWebEditorClose(
 					kind: kind as 'bot' | 'fork',
 					author: pr.author,
 					itemCount: items.filter((item) => !item.applied).length,
-					appliedCount: items.filter((item) => item.applied).length,
+					applied: items.flatMap((item) => (item.applied ? [item.applied] : [])),
 					prNumber: pr.number,
 					emailed: kind === 'bot' && !!email
 				})

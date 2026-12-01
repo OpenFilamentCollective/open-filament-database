@@ -192,7 +192,7 @@ function createRevisionStore() {
 				...(readProgress()[data.prNumber]?.done ?? []).filter((id) => ids.has(id)),
 				...(revisedAt ? data.feedback.filter((i) => i.createdAt <= revisedAt).map((i) => i.id) : [])
 			]);
-			// A suggestion a reviewer committed is already in the loaded changes: nothing to do.
+			// A suggestion already committed is in the loaded changes: nothing to do.
 			const applied = data.feedback.filter((i) => i.applied).map((i) => i.id);
 
 			const baseline: Record<string, unknown> = {};

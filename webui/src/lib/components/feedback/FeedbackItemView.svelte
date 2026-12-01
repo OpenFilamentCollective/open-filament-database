@@ -7,8 +7,8 @@
 	 * On the /submissions/[pr] page (a reply context, replyContext.ts) it also shows the
 	 * contributor's replies to the item and lets them reply.
 	 *
-	 * A suggestion a reviewer already committed (`item.applied`) is shown for information: no
-	 * warning colours and nothing to mark done.
+	 * A suggestion already committed to the PR (`item.applied`) is shown for information: no
+	 * warning colours and nothing to mark done. Its badge says who made it, when that is known.
 	 */
 	import { authorLabel, type FeedbackItem } from '$lib/types/feedback';
 	import { linkRuns as runs } from '$lib/utils/linkRuns';
@@ -43,8 +43,14 @@
 	}: Props = $props();
 
 	let addressed = $derived(changed || markedDone);
-	/** Nothing left to do here: dealt with, or a change the reviewer made. */
+	/** Nothing left to do here: dealt with, or a change already made. */
 	let quiet = $derived(addressed || !!item.applied);
+	/** The applied badge's tooltip, by who committed the change. */
+	const APPLIED_TITLE = {
+		reviewer: 'A reviewer committed this change to your submission. It is already in your changes.',
+		contributor: 'You already made this change. It is in your changes.',
+		unknown: 'This change is already in your submission.'
+	} as const;
 	/** An addressed item folds to one line unless the contributor opens it again. */
 	let expanded = $state(false);
 	let collapsed = $derived(addressed && !expanded);
@@ -90,8 +96,8 @@
 		{#if item.applied}
 			<span
 				class="rounded bg-green-500/15 px-1.5 py-0.5 text-green-700 dark:text-green-300"
-				title="A reviewer committed this change to your submission. It is already in your changes."
-				>✓ applied by reviewer</span
+				title={APPLIED_TITLE[item.applied]}
+				>{item.applied === 'reviewer' ? '✓ applied by reviewer' : '✓ applied'}</span
 			>
 		{:else if item.outdated}
 			<span title="The line this was written about has changed since.">· outdated</span>

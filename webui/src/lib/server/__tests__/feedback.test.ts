@@ -26,6 +26,7 @@ import {
 	invalidateFeedback,
 	suggestionApplied,
 	suggestionBlocks,
+	appliedBy,
 	selectFeedback,
 	isNote,
 	rejectReason,
@@ -44,7 +45,8 @@ import {
 	type RawThread,
 	type RawThreadComment,
 	type RawReview,
-	type RawComment
+	type RawComment,
+	type RawCommit
 } from '$lib/server/feedback';
 
 const human = (login: string) => ({ login, __typename: 'User' });
@@ -125,6 +127,30 @@ function pr(
 	};
 }
 
+let nextSha = 1;
+const sha = () => (nextSha++).toString(16).padStart(40, 'a');
+/** A commit by a GitHub user. */
+function userCommit(user: string, committedDate: string, oid = sha()): RawCommit {
+	return {
+		oid,
+		committedDate,
+		author: { name: user, email: `${user}@example.com`, user: { login: user } }
+	};
+}
+/** A commit a GitHub App made through the API: `<slug>[bot]`, no user. */
+function appCommit(slug: string, committedDate: string, oid = sha()): RawCommit {
+	return {
+		oid,
+		committedDate,
+		author: {
+			name: `${slug}[bot]`,
+			email: `123456+${slug}[bot]@users.noreply.github.com`,
+			user: null
+		}
+	};
+}
+const commits = (...nodes: RawCommit[]) => ({ nodes: nodes.map((commit) => ({ commit })) });
+
 const VARIANT = 'data/sunlu/PLA/high_speed_matte_pla/grey/variant.json';
 const SIZES = 'data/sunlu/PLA/high_speed_matte_pla/chocolate/sizes.json';
 
@@ -187,12 +213,21 @@ describe('rule helpers', () => {
 		);
 	});
 
-	it('labels a suggestion a reviewer applied as their change', () => {
+	it('labels an applied suggestion by who made the change', () => {
 		const body = 'Found it:\n\n```suggestion\n  "name": "Night Sapphire",\n```';
-		expect(cleanBody(body, { applied: true })).toBe(
+		expect(cleanBody(body, { applied: 'reviewer' })).toBe(
 			'Found it:\n\nChanged by the reviewer:\n  "name": "Night Sapphire",'
 		);
-		expect(cleanBody(body, { applied: false })).toBe(cleanBody(body));
+		expect(cleanBody(body, { applied: 'contributor' })).toBe(
+			'Found it:\n\nYou already applied this:\n  "name": "Night Sapphire",'
+		);
+		expect(cleanBody(body, { applied: 'unknown' })).toBe(
+			'Found it:\n\nAlready applied:\n  "name": "Night Sapphire",'
+		);
+		expect(cleanBody('```suggestion\n```', { applied: 'contributor' })).toBe(
+			'You already applied this: removed these lines'
+		);
+		expect(cleanBody(body, { applied: undefined })).toBe(cleanBody(body));
 	});
 });
 
@@ -535,6 +570,7 @@ describe('selectFeedback: applied suggestions', () => {
 		const raw = pr({
 			author: human('contributor'),
 			headRefName: 'ofd-changes-1',
+			commits: commits(userCommit('maintainer', '2026-10-31T11:00:00Z')),
 			reviewThreads: {
 				totalCount: 2,
 				nodes: [
@@ -548,13 +584,50 @@ describe('selectFeedback: applied suggestions', () => {
 		expect(result.items.map((i) => [i.id, i.applied, i.body])).toEqual([
 			[
 				`t${applied.databaseId}`,
-				true,
+				'reviewer',
 				'Typo.\n\nChanged by the reviewer:\n  "name": "Night Sapphire",'
 			],
 			[`t${open.databaseId}`, undefined, 'Also here.\n\nSuggested change:\n  "name": "Night Sapphire",']
 		]);
 		// Without it the resolved thread drops out as before.
 		expect(selectFeedback(raw).items.map((i) => i.id)).toEqual([`t${open.databaseId}`]);
+	});
+
+	it('says who applied it: the contributor, or neutral when that is unclear', () => {
+		const applied = threadComment(
+			human('maintainer'),
+			`Typo.\n\n${suggestion}`,
+			1,
+			null,
+			'2026-10-31T10:00:00Z'
+		);
+		const raw = (...nodes: RawCommit[]) =>
+			pr({
+				author: human('contributor'),
+				headRefName: 'ofd-changes-1',
+				commits: commits(...nodes),
+				reviewThreads: {
+					totalCount: 1,
+					nodes: [thread(VARIANT, 3, [applied], { isOutdated: true })]
+				}
+			});
+		const shown = (r: RawPullRequest) => {
+			const [item] = selectFeedback(r, new Set([applied.databaseId])).items;
+			return [item.applied, item.body.split('\n')[2]];
+		};
+		expect(shown(raw(userCommit('contributor', '2026-10-31T12:00:00Z')))).toEqual([
+			'contributor',
+			'You already applied this:'
+		]);
+		expect(
+			shown(
+				raw(
+					userCommit('maintainer', '2026-10-31T11:00:00Z'),
+					userCommit('contributor', '2026-10-31T12:00:00Z')
+				)
+			)
+		).toEqual(['unknown', 'Already applied:']);
+		expect(shown(raw())).toEqual(['unknown', 'Already applied:']);
 	});
 
 	it('still applies the rules: a note stays hidden, applied or not', () => {
@@ -568,6 +641,137 @@ describe('selectFeedback: applied suggestions', () => {
 			new Set([note.databaseId])
 		);
 		expect(result.items).toEqual([]);
+	});
+});
+
+describe('appliedBy', () => {
+	const WRITTEN = '2026-11-01T10:00:00Z';
+	const before = '2026-11-01T09:00:00Z';
+	/** `hours` after the suggestion was written. */
+	const after = (hours: number) => `2026-11-01T${10 + hours}:00:00Z`;
+
+	describe('fork PR: the contributor is the PR author', () => {
+		const forkPr = (nodes: RawCommit[]) =>
+			pr({
+				author: human('Contributor'),
+				headRefName: 'ofd-changes-1',
+				commits: commits(...nodes)
+			});
+
+		it('is the reviewer when everyone who committed since is someone else', () => {
+			expect(
+				appliedBy(
+					forkPr([
+						userCommit('contributor', before),
+						userCommit('maintainer', after(1)),
+						userCommit('maintainer2', after(2))
+					]),
+					WRITTEN
+				)
+			).toBe('reviewer');
+		});
+
+		it('is the contributor when only they committed since (login in any case)', () => {
+			expect(
+				appliedBy(
+					forkPr([userCommit('maintainer', before), userCommit('contributor', after(1))]),
+					WRITTEN
+				)
+			).toBe('contributor');
+		});
+
+		it('is unknown for a mix, no later commits, or an author GitHub cannot name', () => {
+			const mix = [userCommit('maintainer', after(1)), userCommit('contributor', after(2))];
+			expect(appliedBy(forkPr(mix), WRITTEN)).toBe('unknown');
+			expect(appliedBy(forkPr([userCommit('maintainer', before)]), WRITTEN)).toBe('unknown');
+			expect(appliedBy(forkPr([]), WRITTEN)).toBe('unknown');
+			const unlinked: RawCommit = {
+				oid: sha(),
+				committedDate: after(1),
+				author: { name: 'Someone', email: 'someone@example.com', user: null }
+			};
+			expect(appliedBy(forkPr([unlinked]), WRITTEN)).toBe('unknown');
+			// No commits in the response at all (an older shape).
+			expect(
+				appliedBy(pr({ author: human('contributor'), headRefName: 'ofd-changes-1' }), WRITTEN)
+			).toBe('unknown');
+		});
+	});
+
+	describe('bot PR: the contributor pushes through the bot', () => {
+		const BOT = 'ofd-anon-pr-bot';
+		const botPr = (nodes: RawCommit[], conversation: RawComment[] = []) =>
+			pr({
+				author: { login: BOT, __typename: 'Bot' },
+				headRefName: 'ofd-anon-x',
+				headRepository: { name: 'r', owner: { login: 'TestOwner' } },
+				commits: commits(...nodes),
+				comments: { totalCount: conversation.length, nodes: conversation }
+			});
+
+		it('is the contributor when only the bot committed since', () => {
+			expect(appliedBy(botPr([appCommit(BOT, before), appCommit(BOT, after(1))]), WRITTEN)).toBe(
+				'contributor'
+			);
+			// Known by its name or its noreply address alone.
+			const byName: RawCommit = {
+				oid: sha(),
+				committedDate: after(1),
+				author: { name: `${BOT}[bot]`, email: null, user: null }
+			};
+			const byEmail: RawCommit = {
+				oid: sha(),
+				committedDate: after(2),
+				author: { name: 'x', email: `9+${BOT}[bot]@users.noreply.github.com`, user: null }
+			};
+			expect(appliedBy(botPr([byName, byEmail]), WRITTEN)).toBe('contributor');
+		});
+
+		it('is the reviewer for anyone else, linked to a user or not', () => {
+			expect(appliedBy(botPr([userCommit('maintainer', after(1))]), WRITTEN)).toBe('reviewer');
+			const unlinked: RawCommit = {
+				oid: sha(),
+				committedDate: after(1),
+				author: { name: 'Maya', email: 'maya@example.com', user: null }
+			};
+			expect(appliedBy(botPr([unlinked]), WRITTEN)).toBe('reviewer');
+			expect(appliedBy(botPr([appCommit('other-app', after(1))]), WRITTEN)).toBe('reviewer');
+			expect(
+				appliedBy(botPr([appCommit(BOT, after(1)), userCommit('maintainer', after(2))]), WRITTEN)
+			).toBe('unknown');
+		});
+
+		it("counts a maintainer's push through the editor as the reviewer's", () => {
+			const push = appCommit(BOT, after(1), 'abc1234' + 'f'.repeat(33));
+			const notice = (marker: string, who: string) =>
+				`${marker}\nUpdated via the web editor by ${who} (abc1234).`;
+			expect(
+				appliedBy(
+					botPr(
+						[push],
+						[comment({ login: BOT, __typename: 'Bot' }, notice(MAINTAINER_REVISION_MARKER, 'maya'))]
+					),
+					WRITTEN
+				)
+			).toBe('reviewer');
+			// Only the bot's own notice is trusted; a copy pasted by someone else changes nothing.
+			expect(
+				appliedBy(
+					botPr([push], [comment(human('stranger'), notice(MAINTAINER_REVISION_MARKER, 'maya'))]),
+					WRITTEN
+				)
+			).toBe('contributor');
+			// A contributor's push notice is the contributor's.
+			expect(
+				appliedBy(
+					botPr(
+						[push],
+						[comment({ login: BOT, __typename: 'Bot' }, notice(REVISION_MARKER, 'the contributor'))]
+					),
+					WRITTEN
+				)
+			).toBe('contributor');
+		});
 	});
 });
 
@@ -603,6 +807,11 @@ describe('getPrFeedback: applied suggestions', () => {
 			author: { login: 'ofd-anon-pr-bot', __typename: 'Bot' },
 			headRefName: 'ofd-anon-x',
 			headRepository: { name: 'test-repo', owner: { login: 'TestOwner' } },
+			// "Commit suggestion" by the maintainer, after the suggestion was written.
+			commits: commits(
+				appCommit('ofd-anon-pr-bot', '2026-10-31T09:00:00Z'),
+				userCommit('maintainer', '2026-11-01T10:30:00Z')
+			),
 			reviewThreads: {
 				totalCount: 2,
 				nodes: [
@@ -622,7 +831,7 @@ describe('getPrFeedback: applied suggestions', () => {
 		const feedback = await getPrFeedback(4242, 'token');
 
 		expect(feedback!.items.map((i) => [i.id, i.applied, i.outdated])).toEqual([
-			[`t${committed.databaseId}`, true, true],
+			[`t${committed.databaseId}`, 'reviewer', true],
 			[`t${pending.databaseId}`, undefined, true]
 		]);
 		expect(feedback!.items[0].body).toBe('Typo.\n\nChanged by the reviewer:\n  "name": "Night Sapphire",');

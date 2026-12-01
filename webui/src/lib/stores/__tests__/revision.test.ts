@@ -268,7 +268,11 @@ describe('progress across loads', () => {
 	});
 
 	it('counts a suggestion a reviewer applied as done, but not as handled earlier', async () => {
-		const applied = { ...typo, applied: true, body: 'Changed by the reviewer:\n  "name": "x",' };
+		const applied = {
+			...typo,
+			applied: 'reviewer' as const,
+			body: 'Changed by the reviewer:\n  "name": "x",'
+		};
 		mockFetchOnce(200, response({ feedback: [applied, general] }));
 		await revisionStore.load(827);
 

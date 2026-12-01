@@ -8,11 +8,11 @@
  *
  * A delete takes everything under the entry with it: a variant's spools, a filament's
  * variants and their spools, and so on up to a brand. Each of those UUIDs is redirected
- * too, or `ofd uuid continuity` fails on it (#877 lost 97 spool UUIDs this way). The
- * pairing mirrors `record_moved_from` in ofd/uuids.py, which does the same for a merge:
+ * too, or `ofd uuid continuity` fails on it (#877 lost 97 spool UUIDs this way):
  *  - children pair with the replacement's children by slug (a material by its type);
- *  - spools pair by `(filament_weight, diameter)` (`size_dedupe_key` in ofd/merge.py),
- *    the replacement's first spool with that key taking them;
+ *  - spools pair by `pairSpools` ($lib/utils/spoolPairing), which mirrors `pair_sizes` in
+ *    ofd/merge.py (keep the two in lockstep): weight, diameter and refill must agree, and a
+ *    shared barcode or article number decides between several candidates;
  *  - a paired descendant's UUID goes on its partner's `moved_from`;
  *  - an unpaired one's UUID, and those of everything under it, go on the nearest paired
  *    ancestor in the replacement, ultimately the replacement itself. Old references then
@@ -21,6 +21,8 @@
  * The redirects and the deletion are separate staged changes — the change tree has no
  * transaction, and the export pipeline expects both. Everything is read and planned
  * before anything is staged, and the deletion is staged only after every redirect saved.
+ * When a save fails partway, the ones before it are undone by saving their previous value
+ * back (a compensating write), and nothing is deleted.
  */
 
 import { db } from '$lib/services/database';
@@ -32,6 +34,7 @@ import {
 	type Redirectable
 } from '$lib/services/entityRegistry';
 import { buildPath } from '$lib/utils/changePaths';
+import { pairSpools } from '$lib/utils/spoolPairing';
 import type { EntityPath } from '$lib/types/changeTree';
 
 /** A chosen replacement, resolved to change-tree coordinates. */
@@ -208,10 +211,9 @@ function spoolsOf(entity: Redirectable): Redirectable[] {
 	return asList(entity.sizes);
 }
 
-/** `size_dedupe_key` in ofd/merge.py: spools pair by weight and diameter. */
-function spoolKey(spool: Redirectable): string {
-	return JSON.stringify([spool.filament_weight ?? null, spool.diameter ?? null]);
-}
+// --- Spool pairing (`pair_sizes` in ofd/merge.py; keep the two in lockstep) ---
+
+export { pairSpools };
 
 /** Every identity in a subtree: the entity's own, its spools', then its descendants'. */
 async function subtreeIdentities(node: TreeNode): Promise<Identity[]> {
@@ -261,14 +263,13 @@ async function planRedirect(
 
 	const pair = async (from: TreeNode, to: TreeNode): Promise<void> => {
 		const save = working(to);
-		// Spools: the first replacement spool with the same key takes them all.
-		const spools = new Map<string, Redirectable>();
-		for (const spool of spoolsOf(save.next)) {
-			if (!spools.has(spoolKey(spool))) spools.set(spoolKey(spool), spool);
-		}
-		for (const spool of spoolsOf(from.entity)) {
-			record(save, spools.get(spoolKey(spool)) ?? save.next, spool);
-		}
+		// Spools: each on its partner (`pairSpools`), an unpaired one on the variant itself.
+		const targetSpools = spoolsOf(save.next);
+		const sourceSpools = spoolsOf(from.entity);
+		const partnerOf = pairSpools(sourceSpools, targetSpools);
+		sourceSpools.forEach((spool, i) => {
+			record(save, partnerOf[i] === -1 ? save.next : targetSpools[partnerOf[i]], spool);
+		});
 
 		const partners = new Map<string, TreeNode>();
 		for (const child of await childrenOf(to.ep)) {
@@ -293,9 +294,26 @@ async function planRedirect(
 	return { saves: [...saves.values()].filter((save) => save.changed), recorded };
 }
 
+/** Stage `next` over `prev`; a save that throws counts as failed. */
+async function trySave(
+	ops: EntityOps<any>,
+	ep: EntityPath,
+	next: Redirectable,
+	prev: Redirectable
+): Promise<boolean> {
+	try {
+		return await ops.save(ep, next, prev);
+	} catch {
+		return false;
+	}
+}
+
 /**
  * Record a redirect from `source` (and everything under it) onto `target`, then delete
  * the source. Pass `target: null` for a plain delete with no redirect recorded.
+ *
+ * All or nothing as far as the change tree allows: if a redirect can't be saved, the ones
+ * already saved are put back to their previous value and the source is not deleted.
  */
 export async function redirectAndDelete(
 	source: RedirectSource,
@@ -358,12 +376,29 @@ export async function redirectAndDelete(
 	// Stage the redirects on the replacement *before* the deletion: once the source's
 	// delete is staged, a target that sits under it would no longer resolve. Only entities
 	// that actually got something are saved, so no no-op update is staged.
+	const nameOf = (save: PlannedSave) =>
+		buildPath(save.ep) === buildPath(ep) ? target.name : save.ops.nameOf(save.next);
+	const done: PlannedSave[] = [];
 	for (const save of plan.saves) {
-		const saved = await save.ops.save(save.ep, save.next, save.previous);
-		if (!saved) {
-			const name = buildPath(save.ep) === buildPath(ep) ? target.name : save.ops.nameOf(save.next);
-			return { success: false, message: `Failed to record the redirect on "${name}".` };
+		if (await trySave(save.ops, save.ep, save.next, save.previous)) {
+			done.push(save);
+			continue;
 		}
+		const failed = `Failed to record the redirect on "${nameOf(save)}"`;
+		if (done.length === 0) return { success: false, message: `${failed}, so nothing was deleted.` };
+		// Half a redirect is worse than none: undo the saves before this one, newest first.
+		const stuck: string[] = [];
+		for (const earlier of done.reverse()) {
+			if (!(await trySave(earlier.ops, earlier.ep, earlier.previous, earlier.next)))
+				stuck.push(`"${nameOf(earlier)}"`);
+		}
+		return {
+			success: false,
+			message:
+				stuck.length === 0
+					? `${failed}. The redirect was undone and nothing was deleted.`
+					: `${failed}, and undoing the rest of the redirect failed on ${stuck.join(', ')}: ${stuck.length === 1 ? 'it keeps' : 'they keep'} part of it as a pending change. Nothing was deleted.`
+		};
 	}
 
 	const result = await deleteEntity(source.path, source.label, source.deleteFn);

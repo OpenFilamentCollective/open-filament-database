@@ -29,7 +29,8 @@ Inject failures with `POST /__control/mail/fail {"status":500,"count":1,"delayMs
   forks, pulls (create/list/get/patch/files/merge), compare, contents, reviews, issue comments,
   collaborator permissions, check runs / statuses, `/user`, App installation tokens.
 - GraphQL `PrFeedback` with GitHub's shapes (Bot vs User, review states, resolved / outdated threads,
-  file-level comments, replies). Threads become outdated automatically when their line changes.
+  file-level comments, replies, the PR's commits and their authors). Threads become outdated
+  automatically when their line changes. The App's commits carry `<slug>[bot]` and no user.
 - Write permissions: own fork, upstream with write access, forks whose open PR allows maintainer edits.
 - GitHub and SimplyPrint OAuth with a "sign in as…" picker
   (GitHub: `maint`, `maint2`, `contrib-gh`, `outsider`; SimplyPrint: Alice, Bob, Nina-without-email).
@@ -55,7 +56,8 @@ curl -XPOST localhost:4010/__control/reset
 block of an inline comment replaces the line its thread is on, committed to the PR's head branch
 as `as` (an empty block deletes the line). Name the comment with `"comment": <id>`, or a thread
 with `"thread": <id>` for its first comment; `"resolve": true` resolves the thread too. The
-thread then reads as outdated, and the editor shows the item as applied by the reviewer.
+thread then reads as outdated, and the editor shows the item as applied: by the reviewer when
+`as` is someone other than the contributor and nobody else committed since.
 
 ```bash
 # the inline comment's response carries the thread's "id"

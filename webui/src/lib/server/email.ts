@@ -188,6 +188,49 @@ export function feedbackListHtml(items: FeedbackItem[]): string {
 }
 
 /**
+ * Suggestions already committed to the submission (`item.applied`), listed apart from what is
+ * left to fix: under "Already changed for you" when a reviewer made them, and under a neutral
+ * "Already applied" otherwise (the contributor made them, or it can't be told).
+ */
+const APPLIED_SECTIONS: {
+	title: string;
+	note: string;
+	pick: (item: FeedbackItem) => boolean;
+}[] = [
+	{
+		title: 'Already changed for you',
+		note: 'A reviewer already made these changes to your submission. They are in your changes when you open it in the editor.',
+		pick: (item) => item.applied === 'reviewer'
+	},
+	{
+		title: 'Already applied',
+		note: 'These suggested changes are already in your submission.',
+		pick: (item) => !!item.applied && item.applied !== 'reviewer'
+	}
+];
+
+/** The applied items' sections, in text and HTML; empty when there are none. */
+function appliedSections(items: FeedbackItem[]): { text: string; html: string } {
+	const sections = APPLIED_SECTIONS.map((section) => ({
+		...section,
+		items: items.filter(section.pick)
+	})).filter((section) => section.items.length > 0);
+	return {
+		text: sections
+			.map((s) => `\n\n${s.title}:\n${s.note}\n\n${feedbackListText(s.items)}`)
+			.join(''),
+		html: sections
+			.map(
+				(s) =>
+					paragraph(`<strong>${escapeHtml(s.title)}</strong>`) +
+					paragraph(`<span style="font-size: 14px; color: #4b5563;">${escapeHtml(s.note)}</span>`) +
+					feedbackListHtml(s.items)
+			)
+			.join('')
+	};
+}
+
+/**
  * Emails come from an address nobody reads. `canReply`: the contributor can still write back
  * to the reviewer, in the reply box on the submission page.
  */
@@ -259,7 +302,8 @@ export function closedEmail(prNumber: number, prUrl: string, submissionUrl?: str
 
 /**
  * A reviewer requested changes on an open submission (a GitHub "Request changes" review).
- * `items` is every open feedback item on the PR (feedback.ts).
+ * `items` is every open feedback item on the PR (feedback.ts); suggestions already applied are
+ * listed apart from "All feedback so far" (`appliedSections`).
  */
 export function changesRequestedEmail(
 	prNumber: number,
@@ -270,20 +314,24 @@ export function changesRequestedEmail(
 ): EmailContent {
 	const cta = action(submissionUrl, prUrl, 'Fix it in the web editor');
 	const nr = noReply(true, submissionUrl);
+	const todo = items.filter((item) => !item.applied);
+	const applied = appliedSections(items);
 	const commentsText = reviewComments ? `Reviewer comments:\n${reviewComments}\n\n` : '';
-	const itemsText = items.length ? `All feedback so far:\n\n${feedbackListText(items)}\n\n` : '';
+	const itemsText = todo.length ? `All feedback so far:\n\n${feedbackListText(todo)}` : '';
+	const listsText = `${itemsText}${itemsText ? applied.text : applied.text.trimStart()}`;
 	return {
 		subject: `Changes requested on your filament submission`,
-		text: `A reviewer has requested changes on your filament database submission.\n\n${commentsText}${itemsText}${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
+		text: `A reviewer has requested changes on your filament database submission.\n\n${commentsText}${listsText ? `${listsText}\n\n` : ''}${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Changes requested on your submission') +
 				paragraph('A reviewer has requested changes on your filament database submission.') +
 				(reviewComments
 					? `<blockquote style="margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid #f59e0b; background-color: #fffbeb; color: #1f2328;">${textToHtml(reviewComments)}</blockquote>`
 					: '') +
-				(items.length
-					? paragraph('<strong>All feedback so far</strong>') + feedbackListHtml(items)
+				(todo.length
+					? paragraph('<strong>All feedback so far</strong>') + feedbackListHtml(todo)
 					: '') +
+				applied.html +
 				cta.html +
 				nr.html
 		)
@@ -291,8 +339,8 @@ export function changesRequestedEmail(
 }
 
 /**
- * A maintainer closed the submission so the contributor can fix it and resubmit. Suggestions a
- * reviewer already committed (`applied`) are listed apart, under "Already changed for you".
+ * A maintainer closed the submission so the contributor can fix it and resubmit. Suggestions
+ * already committed (`applied`) are listed apart (`appliedSections`).
  */
 export function returnedEmail(
 	prNumber: number,
@@ -303,25 +351,19 @@ export function returnedEmail(
 	const cta = action(submissionUrl, prUrl, 'Fix it in the web editor');
 	const nr = noReply(true, submissionUrl);
 	const todo = items.filter((item) => !item.applied);
-	const applied = items.filter((item) => item.applied);
+	const applied = appliedSections(items);
 	const count = `${todo.length} thing${todo.length === 1 ? '' : 's'}`;
 	const intro = 'A reviewer looked at your filament database submission and sent it back';
-	const appliedNote =
-		'A reviewer already made these changes to your submission. They are in your changes when you open it in the editor.';
 	return {
 		subject: `Your filament submission needs a few changes`,
-		text: `${todo.length ? `${intro} with ${count} to fix.\n\nFeedback:\n\n${feedbackListText(todo)}` : `${intro}.`}${applied.length ? `\n\nAlready changed for you:\n${appliedNote}\n\n${feedbackListText(applied)}` : ''}\n\nYour changes load back into the editor with the feedback next to them. Then send it again.\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
+		text: `${todo.length ? `${intro} with ${count} to fix.\n\nFeedback:\n\n${feedbackListText(todo)}` : `${intro}.`}${applied.text}\n\nYour changes load back into the editor with the feedback next to them. Then send it again.\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Your submission needs a few changes') +
 				paragraph(
 					todo.length ? `${intro} with <strong>${escapeHtml(count)}</strong> to fix.` : `${intro}.`
 				) +
 				(todo.length ? feedbackListHtml(todo) : '') +
-				(applied.length
-					? paragraph('<strong>Already changed for you</strong>') +
-						paragraph(`<span style="font-size: 14px; color: #4b5563;">${appliedNote}</span>`) +
-						feedbackListHtml(applied)
-					: '') +
+				applied.html +
 				paragraph(
 					'<span style="font-size: 14px; color: #4b5563;">Your changes load back into the editor with the feedback next to them. Then send it again.</span>'
 				) +

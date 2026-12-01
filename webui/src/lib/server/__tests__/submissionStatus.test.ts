@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 
 import { submissionStatus } from '$lib/server/submissionContext';
+import type { AppliedBy } from '$lib/types/feedback';
 
 const open = { merged: false, state: 'open' } as any;
 let nextId = 1;
@@ -15,7 +16,7 @@ const item = (
 		id: string;
 		kind: 'comment' | 'review' | 'inline';
 		thread: string;
-		applied: boolean;
+		applied: AppliedBy;
 	}> = {}
 ) => ({ id: `c${nextId++}`, kind: 'comment' as const, createdAt, ...extra });
 const reply = (
@@ -29,8 +30,8 @@ describe('submissionStatus', () => {
 		expect(submissionStatus(open, undefined, [])).toBe('open');
 	});
 
-	it('a suggestion a reviewer already applied leaves the contributor nothing to do', () => {
-		const applied = item('2026-11-01T00:00:00Z', { kind: 'inline', applied: true });
+	it('a suggestion already applied leaves the contributor nothing to do', () => {
+		const applied = item('2026-11-01T00:00:00Z', { kind: 'inline', applied: 'reviewer' });
 		expect(submissionStatus(open, undefined, [applied])).toBe('open');
 		expect(submissionStatus(open, undefined, [applied, item('2026-11-01T00:00:00Z')])).toBe(
 			'feedback'

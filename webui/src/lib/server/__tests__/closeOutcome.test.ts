@@ -116,7 +116,7 @@ describe('classifyClose', () => {
 		expect(
 			classifyClose({
 				...base,
-				feedback: { items: [{ ...item, applied: true } as any], rejectComment: null }
+				feedback: { items: [{ ...item, applied: 'reviewer' } as any], rejectComment: null }
 			})
 		).toEqual({ outcome: 'returned' });
 	});
@@ -153,7 +153,7 @@ describe('returnedComment', () => {
 			kind: 'fork',
 			author: 'contributor',
 			itemCount: 2,
-			appliedCount: 1,
+			applied: ['reviewer'],
 			prNumber: 820,
 			emailed: false
 		});
@@ -164,7 +164,7 @@ describe('returnedComment', () => {
 			kind: 'bot',
 			author: 'ofd-anon-pr-bot',
 			itemCount: 0,
-			appliedCount: 3,
+			applied: ['reviewer', 'reviewer', 'reviewer'],
 			prNumber: 827,
 			emailed: true
 		});
@@ -172,6 +172,24 @@ describe('returnedComment', () => {
 			'This submission was returned to its contributor. 3 suggested changes were already applied by a reviewer.'
 		);
 		expect(onlyApplied).not.toContain('0 items');
+	});
+
+	it('credits a reviewer only when a reviewer applied every one', () => {
+		for (const applied of [['contributor'], ['unknown'], ['reviewer', 'contributor']] as const) {
+			const body = returnedComment({
+				kind: 'bot',
+				author: 'ofd-anon-pr-bot',
+				itemCount: 1,
+				applied: [...applied],
+				prNumber: 827,
+				emailed: true
+			});
+			const n = applied.length;
+			expect(body).toContain(
+				`${n} suggested change${n === 1 ? ' was' : 's were'} already applied.`
+			);
+			expect(body).not.toContain('by a reviewer');
+		}
 	});
 
 	it('says whether a bot submitter could be reached', () => {
@@ -282,7 +300,12 @@ describe('handleWebEditorClose', () => {
 	});
 
 	it('applied suggestions still return a PR, but the comment counts only the rest', async () => {
-		const applied = { ...item, id: 't2', applied: true, body: 'Changed by the reviewer:\nx' };
+		const applied = {
+			...item,
+			id: 't2',
+			applied: 'reviewer' as const,
+			body: 'Changed by the reviewer:\nx'
+		};
 		mocks.getPrFeedback.mockResolvedValue({ items: [item, applied], rejectComment: null });
 		mocks.getEmailByUuidFromDb.mockResolvedValue('maker@example.com');
 

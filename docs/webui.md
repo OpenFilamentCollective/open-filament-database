@@ -212,10 +212,11 @@ Maintainers review web-editor PRs on GitHub as usual. The editor turns that revi
 
 Inline comments are mapped to the entity and field they are about (e.g. *Night Saphire › name*), so the editor can show them on the right page.
 
-**Applied suggestions**: a maintainer can fix something themselves with a ```` ```suggestion ```` block and GitHub's **Commit suggestion**. The commit lands on the PR branch, so the contributor's change set loads back with it.
+**Applied suggestions**: a maintainer can fix something themselves with a ```` ```suggestion ```` block and GitHub's **Commit suggestion**. The commit lands on the PR branch, so the contributor's change set loads back with it. The contributor can also make the change themselves, on an open PR.
 - The item is marked *applied* when its suggested lines are in the file at the PR head, and more often than in the file the comment was written on. Whitespace and a trailing comma are ignored. Only outdated threads are checked, because committing a suggestion outdates its thread. Each file is read once at the head.
-- An applied item reads "Changed by the reviewer:" instead of "Suggested change:". It shows a **✓ applied by reviewer** badge instead of "outdated", and has nothing to mark done.
-- It stays listed even when its thread is resolved, so the contributor sees what was changed for them. It is information, not a to-do: it doesn't keep an open PR in *Feedback to address*, and it counts as done in the editor.
+- Who applied it comes from the PR's commits made after the comment (the newest 100). The contributor's commits are the submission bot's on a bot PR (the editor pushes for them; a maintainer's push through the editor is excluded by its "Updated via the web editor" notice), and the PR author's on a fork PR. Every later commit by someone else: the reviewer. Every one by the contributor: the contributor. A mix, none, or a fork commit GitHub can't link to a user: unknown.
+- An applied item reads, instead of "Suggested change:", "Changed by the reviewer:", "You already applied this:" or, when unknown, "Already applied:". It shows a **✓ applied by reviewer** badge (or **✓ applied**) instead of "outdated", and has nothing to mark done.
+- It stays listed even when its thread is resolved, so the contributor sees what was changed. It is information, not a to-do: it doesn't keep an open PR in *Feedback to address*, and it counts as done in the editor.
 - A suggestion that only deletes lines (an empty block) leaves nothing to look for. It is never marked applied, and it follows the normal rules.
 
 **Closing a PR** (web-editor PRs only, i.e. branches `ofd-anon-*` and `ofd-changes-*`):
@@ -223,7 +224,7 @@ Inline comments are mapped to the entity and field they are about (e.g. *Night S
 | How it was closed | Outcome | What happens |
 |---|---|---|
 | By a maintainer, after a comment starting with **"Reject"** (e.g. "Rejected: duplicate of #800") | `rejected` | A plain close. Bot-PR contributors get an email with the rest of that comment as the reason. |
-| By a maintainer, with at least one feedback item and no "Reject" comment | `returned` | The feedback goes back to the contributor: by email for bot PRs, by an @mention in a "Returned for changes" comment for fork PRs. The comment also says whether a bot-PR contributor could be reached. Applied suggestions count as feedback here. The comment's item count covers only what is left to fix, and the email lists applied items apart, under "Already changed for you". |
+| By a maintainer, with at least one feedback item and no "Reject" comment | `returned` | The feedback goes back to the contributor: by email for bot PRs, by an @mention in a "Returned for changes" comment for fork PRs. The comment also says whether a bot-PR contributor could be reached. Applied suggestions count as feedback here. The comment's item count covers only what is left to fix, and credits a reviewer only when a reviewer applied every one. The email lists applied items apart: under "Already changed for you" when a reviewer made them, under "Already applied" otherwise. |
 | By the PR author, by a bot, or with no feedback | `closed` | A plain close, as before. |
 
 **Fixing it** (`/submissions/[pr]`, linked from the email, the PR comment, the Changes menu and the AI review footer):
@@ -765,7 +766,7 @@ Receives incoming GitHub webhook events for PR lifecycle tracking.
 - **Supported events**: `pull_request` (`closed`, `reopened`) and `pull_request_review` (`submitted` with state `changes_requested`)
 - **Merged**: marks the submission merged, fires the `merged` webhook, emails the contributor.
 - **Closed without merging (web-editor PRs)**: after `OFD_CLOSE_SETTLE_MS`, classifies the close as returned, rejected or closed (see [Review feedback](#review-feedback)), records it in `pr_outcomes`, emails bot-PR contributors, and posts the "Returned for changes" comment.
-- **Changes requested**: marks the submission, fires the `changes_requested` webhook, and emails the contributor every open feedback item with the fix link.
+- **Changes requested**: marks the submission, fires the `changes_requested` webhook, and emails the contributor every open feedback item with the fix link. Applied suggestions are listed apart from "All feedback so far", as in the returned email.
 - `ofd-anon-*` branches are deleted on close; the PR's commits stay reachable through `refs/pull/<n>/head`, which is what loading a returned PR reads.
 - **Error 401**: Invalid signature.
 

@@ -14,8 +14,9 @@
  * - A comment that starts with "note" (any case, e.g. "Note to self:") never counts. That is
  *   how maintainers write to each other on a PR.
  * - Nothing in a resolved thread counts. Resolving a thread is how a single item is dismissed.
- *   The exception is a suggestion a reviewer committed to the PR ("applied"): it stays, resolved
- *   or not, so the contributor sees what was changed for them. It is information, not a to-do.
+ *   The exception is a suggestion already committed to the PR ("applied"): it stays, resolved
+ *   or not, so the contributor sees what was changed. It is information, not a to-do. Who
+ *   committed it (a reviewer, the contributor, or no telling) comes from the PR's commits.
  * - A "reject" comment is the reason for a rejection, not feedback (see `rejectComment`).
  * - The PR author's own comments, slash commands and dismissed reviews never count.
  *
@@ -38,6 +39,7 @@ import { repoPathToEntityPath } from '$lib/server/prBuilder';
 
 import type {
 	PrKind,
+	AppliedBy,
 	FeedbackLocation,
 	FeedbackItem,
 	RejectComment,
@@ -47,6 +49,7 @@ import type {
 } from '$lib/types/feedback';
 export type {
 	PrKind,
+	AppliedBy,
 	FeedbackLocation,
 	FeedbackItem,
 	RejectComment,
@@ -70,16 +73,20 @@ export const MAINTAINER_REVISION_MARKER = '<!-- ofd-revision:maintainer -->';
 
 /** The notice's exact shape, so a marker pasted into a real comment doesn't hide it. */
 const REVISION_NOTICE =
-	/^(<!-- ofd-revision(:maintainer)? -->\n)?Updated via the web editor by (.+) \([0-9a-f]{7}\)\.$/;
+	/^(<!-- ofd-revision(:maintainer)? -->\n)?Updated via the web editor by (.+) \(([0-9a-f]{7})\)\.$/;
 
-/** `contributor`/`maintainer` for the editor's push notice, else null. */
-function revisionNotice(body: string): 'contributor' | 'maintainer' | null {
+/**
+ * The editor's push notice: who pushed (`contributor`/`maintainer`) and the commit's short
+ * SHA. Null for any other comment.
+ */
+function revisionNotice(body: string): { by: 'contributor' | 'maintainer'; sha: string } | null {
 	const match = REVISION_NOTICE.exec(body.trim());
 	if (!match) return null;
-	if (match[2]) return 'maintainer';
-	if (match[1]) return 'contributor';
+	const sha = match[4];
+	if (match[2]) return { by: 'maintainer', sha };
+	if (match[1]) return { by: 'contributor', sha };
 	// From before the markers existed: only the wording tells them apart.
-	return match[3] === 'the contributor' ? 'contributor' : 'maintainer';
+	return { by: match[3] === 'the contributor' ? 'contributor' : 'maintainer', sha };
 }
 
 /**
@@ -151,23 +158,32 @@ export function isWebEditorPr(kind: PrKind): boolean {
 /** A GitHub suggestion block; group 1 is the text it would put in place of the lines. */
 const SUGGESTION = /```suggestion[^\n]*\n([\s\S]*?)```/g;
 
+/** How an applied suggestion is labelled, by who committed it (`AppliedBy`). */
+const APPLIED_LABEL: Record<AppliedBy, string> = {
+	reviewer: 'Changed by the reviewer',
+	contributor: 'You already applied this',
+	unknown: 'Already applied'
+};
+
 /**
  * Turn a GitHub comment body into text a contributor can read without GitHub's renderer.
  * HTML comments (bot markers) go, images become their URL, and a suggestion block is
- * labelled as the value the reviewer proposes, or, once `applied`, as the change they made.
+ * labelled as the value the reviewer proposes, or, once `applied`, as a change already made
+ * (by whom, when known).
  */
-export function cleanBody(body: string, { applied = false }: { applied?: boolean } = {}): string {
+export function cleanBody(body: string, { applied }: { applied?: AppliedBy } = {}): string {
 	return (
 		body
 			.replace(/<!--[\s\S]*?-->/g, '')
 			.replace(/<img\b[^>]*\bsrc="([^"]+)"[^>]*>/gi, '[image: $1]')
 			.replace(SUGGESTION, (_m, inner: string) => {
 				const text = inner.replace(/\n$/, '');
-				if (!text.trim())
-					return applied
-						? 'Changed by the reviewer: removed these lines'
+				if (!applied)
+					return text.trim()
+						? `Suggested change:\n${text}`
 						: 'Suggested change: remove these lines';
-				return `${applied ? 'Changed by the reviewer' : 'Suggested change'}:\n${text}`;
+				const label = APPLIED_LABEL[applied];
+				return text.trim() ? `${label}:\n${text}` : `${label}: removed these lines`;
 			})
 			// The AI review tags each finding "_(AI opinion)_" (older runs: "_(unverified: AI
 			// opinion)_"). Every surface already says an item is automated, and a returned item
@@ -266,6 +282,19 @@ export interface RawThread {
 	comments: { nodes: RawThreadComment[] };
 }
 
+/** A commit's author as git recorded it, and the GitHub user that maps to (null for a bot). */
+export interface RawGitActor {
+	name: string | null;
+	email: string | null;
+	user: { login: string } | null;
+}
+
+export interface RawCommit {
+	oid: string;
+	committedDate: string;
+	author: RawGitActor | null;
+}
+
 export interface RawPullRequest {
 	number: number;
 	title: string;
@@ -283,6 +312,8 @@ export interface RawPullRequest {
 	comments: { totalCount: number; nodes: RawComment[] };
 	reviews: { totalCount: number; nodes: RawReview[] };
 	reviewThreads: { totalCount: number; nodes: RawThread[] };
+	/** The newest commits on the PR, oldest first: who applied a suggestion (`appliedBy`). */
+	commits?: { nodes: { commit: RawCommit }[] };
 }
 
 const PAGE = 100;
@@ -325,6 +356,9 @@ query PrFeedback($owner: String!, $repo: String!, $number: Int!) {
           }
         }
       }
+      commits(last: ${PAGE}) {
+        nodes { commit { oid committedDate author { name email user { login } } } }
+      }
     }
   }
 }`;
@@ -343,6 +377,11 @@ function login(author: RawAuthor | null): string {
 function profileName(author: RawAuthor | null): string | undefined {
 	const name = author?.name?.trim();
 	return name && name !== author?.login ? name : undefined;
+}
+
+/** Whether an editor push notice is the submission's own: posted by the bot or the PR's author. */
+function trustedNotice(c: RawComment, pr: PrSummary): boolean {
+	return isBot(c.author) || login(c.author) === pr.author;
 }
 
 export function summarizePr(raw: RawPullRequest): PrSummary {
@@ -365,13 +404,68 @@ export function summarizePr(raw: RawPullRequest): PrSummary {
 	};
 }
 
+// --- Who applied a suggestion ---
+
+/** Whether a git author is the GitHub App `appLogin` (GraphQL spells its login without `[bot]`). */
+function isApp(actor: RawGitActor | null, appLogin: string): boolean {
+	const bot = `${appLogin}[bot]`.toLowerCase();
+	const user = actor?.user?.login.toLowerCase();
+	return (
+		user === bot ||
+		user === appLogin.toLowerCase() ||
+		actor?.name?.toLowerCase() === bot ||
+		!!actor?.email?.toLowerCase().includes(`+${bot}@`)
+	);
+}
+
+/**
+ * Who made a commit on the PR. The contributor's commits are:
+ * - on a bot PR, the bot's: the web editor pushes for them through the GitHub App (anonBot.ts,
+ *   revision.ts), and the commit carries the app's `<slug>[bot]` identity with no user. A
+ *   maintainer's push through the editor is the bot's too, but its notice names the commit
+ *   (`maintainerPushes`, short SHAs), so it counts as a reviewer's;
+ * - on any other PR, those whose author is the PR's author.
+ * Anyone else is a reviewer. A fork commit whose author GitHub can't link to a user is unknown.
+ */
+function commitBy(commit: RawCommit, pr: PrSummary, maintainerPushes: string[]): AppliedBy {
+	if (pr.kind === 'bot' && pr.authorIsBot) {
+		if (!isApp(commit.author, pr.author)) return 'reviewer';
+		return maintainerPushes.some((sha) => commit.oid.startsWith(sha)) ? 'reviewer' : 'contributor';
+	}
+	const user = commit.author?.user?.login;
+	if (!user) return 'unknown';
+	return user.toLowerCase() === pr.author.toLowerCase() ? 'contributor' : 'reviewer';
+}
+
+/**
+ * Who committed a suggestion written at `since`, from the PR's commits after it: all by others
+ * is `reviewer`, all by the contributor `contributor`, anything else (a mix, no commits read,
+ * an author GitHub can't name) `unknown`. Pure: it reads only `raw`.
+ */
+export function appliedBy(raw: RawPullRequest, since: string): AppliedBy {
+	if (!raw.author) return 'unknown';
+	const pr = summarizePr(raw);
+	const maintainerPushes = raw.comments.nodes.flatMap((c) => {
+		const notice = revisionNotice(c.body);
+		return notice?.by === 'maintainer' && trustedNotice(c, pr) ? [notice.sha] : [];
+	});
+	const after = Date.parse(since);
+	const by = new Set(
+		(raw.commits?.nodes ?? [])
+			.map((node) => node.commit)
+			.filter((commit) => Date.parse(commit.committedDate) > after)
+			.map((commit) => commitBy(commit, pr, maintainerPushes))
+	);
+	return by.size === 1 ? [...by][0] : 'unknown';
+}
+
 /**
  * Apply the feedback rules to a PR's comments. Locations carry the file and line but no
  * pointer yet; `getPrFeedback` fills those in from the file contents.
  *
- * `applied` holds the thread comments (by `databaseId`) whose suggestion a reviewer committed
- * to the PR (`appliedSuggestions`). Those are shown as changes already made, even in a
- * resolved thread.
+ * `applied` holds the thread comments (by `databaseId`) whose suggestion is committed to the
+ * PR (`appliedSuggestions`). Those are shown as changes already made, by whoever `appliedBy`
+ * finds, even in a resolved thread.
  */
 export function selectFeedback(
 	raw: RawPullRequest,
@@ -421,8 +515,11 @@ export function selectFeedback(
 		if (notice) {
 			// Only the submission's own pushes count: posted by the bot (bot PRs) or the PR's
 			// author (fork PRs). Anyone else's copy is ignored, and never shown as feedback.
-			const trusted = isBot(c.author) || login(c.author) === pr.author;
-			if (notice === 'contributor' && trusted && (!revisedAt || c.createdAt > revisedAt))
+			if (
+				notice.by === 'contributor' &&
+				trustedNotice(c, pr) &&
+				(!revisedAt || c.createdAt > revisedAt)
+			)
 				revisedAt = c.createdAt;
 			continue;
 		}
@@ -489,7 +586,7 @@ export function selectFeedback(
 		const threadId = root ? `t${root.databaseId}` : undefined;
 		for (const c of thread.comments.nodes) {
 			const isApplied = applied.has(c.databaseId);
-			// Of a resolved thread, only the change a reviewer made is kept.
+			// Of a resolved thread, only the change already made is kept.
 			if (thread.isResolved && !isApplied) continue;
 			// In a thread, only an answer counts as a reply: a fork author's own inline notes on
 			// their changes (revision.ts) start threads of their own.
@@ -516,17 +613,18 @@ export function selectFeedback(
 			}
 			const parent = c.replyTo ? byId.get(c.replyTo.databaseId) : undefined;
 			const useOriginal = thread.isOutdated || thread.line === null;
+			const by = isApplied ? appliedBy(raw, c.createdAt) : undefined;
 			items.push({
 				id: `t${c.databaseId}`,
 				kind: 'inline',
 				source: fromLatestAi ? 'ai' : 'maintainer',
 				author: login(c.author),
 				authorName: profileName(c.author),
-				body: cleanBody(c.body, { applied: isApplied }),
+				body: cleanBody(c.body, { applied: by }),
 				url: c.url,
 				createdAt: c.createdAt,
 				outdated: thread.isOutdated,
-				...(isApplied && { applied: true }),
+				...(by && { applied: by }),
 				context: parent
 					? { author: login(parent.author), excerpt: excerpt(parent.body) }
 					: undefined,
@@ -571,8 +669,8 @@ function answers(
 
 /**
  * The feedback still waiting for the contributor: newer than the last fix they sent, and not
- * answered by a reply since. After that it is back with the reviewer. A suggestion a reviewer
- * already applied never waits on anyone.
+ * answered by a reply since. After that it is back with the reviewer. A suggestion already
+ * applied never waits on anyone.
  */
 export function awaitingContributor<
 	T extends Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread' | 'applied'>
@@ -672,11 +770,11 @@ function fileReader(token: string): FileAt {
 }
 
 /**
- * The thread comments whose suggestion a reviewer committed to the PR ("Commit suggestion" on
- * GitHub), by `databaseId`. Only an outdated thread can hold one: committing a suggestion
- * changes the lines it is on. Only comments that would be shown are checked, so each costs at
- * most the file at the head (once per path) and the file it was written on, which `locate`
- * reads for an outdated item anyway.
+ * The thread comments whose suggestion is committed to the PR ("Commit suggestion" on GitHub,
+ * or the same change made by hand), by `databaseId`. Only an outdated thread can hold one:
+ * committing a suggestion changes the lines it is on. Only comments that would be shown are
+ * checked, so each costs at most the file at the head (once per path) and the file it was
+ * written on, which `locate` reads for an outdated item anyway. Who applied it is `appliedBy`.
  */
 async function appliedSuggestions(raw: RawPullRequest, fileAt: FileAt): Promise<Set<number>> {
 	const candidates = new Map<number, { comment: RawThreadComment; path: string }>();
@@ -690,7 +788,7 @@ async function appliedSuggestions(raw: RawPullRequest, fileAt: FileAt): Promise<
 	const applied = new Set<number>();
 	if (candidates.size === 0) return applied;
 
-	// The rules still apply to a change a reviewer made: a "Note", an older AI run, or the
+	// The rules still apply to a change already made: a "Note", an older AI run, or the
 	// author's own suggestion is not shown, so it isn't worth reading files for.
 	const shown = selectFeedback(raw, new Set(candidates.keys())).items.filter((i) => i.applied);
 	await Promise.all(

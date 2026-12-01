@@ -104,6 +104,16 @@ const gqlAuthor = (login) => {
 	const u = GH_USERS[login] || { login, type: 'User' };
 	return u.type === 'User' ? { login: u.login, __typename: u.type, name: u.name ?? null } : { login: u.login, __typename: u.type };
 };
+/**
+ * A commit's author as GraphQL's GitActor has it. Commits store the login as the git name; an
+ * App's API commits are `<slug>[bot]` with a noreply address and no linked user, as on GitHub.
+ */
+const gqlGitActor = (login) => {
+	const u = GH_USERS[login] || { login, type: 'User' };
+	return u.type === 'Bot'
+		? { name: `${u.login}[bot]`, email: `${hashNum(login)}+${u.login}[bot]@users.noreply.github.com`, user: null }
+		: { name: u.name ?? login, email: `${login}@fake.test`, user: { login } };
+};
 const hashNum = (s) => parseInt(crypto.createHash('md5').update(s).digest('hex').slice(0, 7), 16);
 const prUrl = (n) => `${BASE}/${UPSTREAM}/pull/${n}`;
 
@@ -385,6 +395,18 @@ function commitFiles(repoKey, branch, files, message, login = 'maint') {
 }
 
 // --- GraphQL ---
+/** The PR's commits as GitHub lists them: on the head but not on main, oldest first. */
+function prCommits(pr) {
+	const head = headSha(pr);
+	if (!head) return [];
+	const onMain = git.ancestors(S.repos.get(UPSTREAM).refs.get('heads/main'));
+	return [...git.ancestors(head)]
+		.filter((sha) => !onMain.has(sha))
+		.map((sha) => ({ sha, c: git.getCommit(sha) }))
+		.sort((a, b) => a.c.date.localeCompare(b.c.date))
+		.map(({ sha, c }) => ({ commit: { oid: sha, committedDate: c.date, author: gqlGitActor(c.author.name) } }));
+}
+
 function gqlPullRequest(pr) {
 	const hr = S.repos.get(pr.headRepo);
 	const comments = S.comments.filter((c) => c.pr === pr.number);
@@ -447,7 +469,8 @@ function gqlPullRequest(pr) {
 					}
 				};
 			})
-		}
+		},
+		commits: { nodes: prCommits(pr).slice(-100) }
 	};
 }
 

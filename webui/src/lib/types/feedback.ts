@@ -5,6 +5,12 @@
 
 export type PrKind = 'bot' | 'fork' | 'other';
 
+/**
+ * Who committed a suggestion to the PR, from the commits made since it was written: only
+ * others (`reviewer`), only the contributor (`contributor`), or a mix or no telling (`unknown`).
+ */
+export type AppliedBy = 'reviewer' | 'contributor' | 'unknown';
+
 export interface FeedbackLocation {
 	repoPath: string;
 	line: number | null;
@@ -32,10 +38,11 @@ export interface FeedbackItem {
 	/** The line the comment was on has changed since it was written. */
 	outdated: boolean;
 	/**
-	 * Inline items: a reviewer committed this comment's suggestion to the PR, so it records a
-	 * change already made ("Changed by the reviewer:"), not something left to do.
+	 * Inline items: this comment's suggestion is already committed to the PR, so it records a
+	 * change already made, not something left to do. The value says who made it ("Changed by
+	 * the reviewer:", "You already applied this:", or a neutral "Already applied:").
 	 */
-	applied?: boolean;
+	applied?: AppliedBy;
 	/** For a reply: who and what it replies to. */
 	context?: { author: string; excerpt: string };
 	location?: FeedbackLocation;

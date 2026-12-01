@@ -44,7 +44,12 @@ vi.mock('$lib/services/entityService', () => ({
 	deleteEntity: mocks.deleteEntity
 }));
 
-import { absorbMovedFrom, redirectAndDelete, loadVariantTargets } from '../redirectService';
+import {
+	absorbMovedFrom,
+	pairSpools,
+	redirectAndDelete,
+	loadVariantTargets
+} from '../redirectService';
 
 const U1 = '11111111-1111-4111-8111-111111111111';
 const U2 = '22222222-2222-4222-8222-222222222222';
@@ -310,7 +315,7 @@ describe('redirectAndDelete: descendants', () => {
 		href: `/brands/acme/PLA/basic/${slug}`
 	});
 
-	it('pairs spools by weight and diameter, the first matching spool taking them', async () => {
+	it('pairs spools by weight and diameter, each with its own partner', async () => {
 		catalog['acme/PLA/basic/old'] = {
 			id: 'old',
 			slug: 'old',
@@ -465,6 +470,105 @@ describe('redirectAndDelete: descendants', () => {
 		expect(mocks.deleteEntity).not.toHaveBeenCalled();
 	});
 
+	it('pairs a regular spool and a refill of the same size apart (the Spectrum case)', async () => {
+		catalog['acme/PLA/basic/old'] = {
+			id: 'old',
+			uuid: S(1),
+			sizes: [
+				{
+					uuid: S(11),
+					filament_weight: 1000,
+					diameter: 1.75,
+					spool_refill: true,
+					container_material: 'refill',
+					ean: 'X'
+				},
+				{ uuid: S(12), filament_weight: 1000, diameter: 1.75, ean: 'Y' }
+			]
+		};
+		catalog['acme/PLA/basic/new'] = {
+			id: 'new',
+			uuid: S(2),
+			sizes: [{ uuid: S(21), filament_weight: 1000, diameter: 1.75 }]
+		};
+
+		const result = await redirectAndDelete(variantSource('old', S(1)), variantTarget('new'));
+
+		const [{ next }] = saved(mocks.saveVariant);
+		// The regular spool lands on the regular spool; the refill has no partner, so the variant.
+		expect(next.sizes[0].moved_from).toEqual([S(12)]);
+		expect(next.moved_from).toEqual([S(1), S(11)]);
+		expect(result.success).toBe(true);
+	});
+
+	it('undoes the saves already made when a later one fails, and deletes nothing', async () => {
+		catalog['acme/PLA/gone'] = { id: 'gone', uuid: S(1) };
+		catalog['acme/PLA/gone/red'] = { id: 'red', slug: 'red', name: 'Red', uuid: S(3), sizes: [] };
+		catalog['acme/PLA/keep'] = { id: 'keep', uuid: S(2), name: 'Keep' };
+		catalog['acme/PLA/keep/red'] = { id: 'red', slug: 'red', name: 'Red', uuid: S(5), sizes: [] };
+		const order: string[] = [];
+		mocks.saveFilament.mockImplementation(async (_b, _m, _f, next) => {
+			order.push(`filament ${next.moved_from ? 'redirect' : 'restore'}`);
+			return true;
+		});
+		mocks.saveVariant.mockImplementation(async () => {
+			order.push('variant');
+			return false;
+		});
+
+		const result = await redirectAndDelete({ ...SOURCE, uuid: S(1) }, TARGET);
+
+		expect(order).toEqual(['filament redirect', 'variant', 'filament restore']);
+		// The compensating write puts back exactly what was there, over what was saved.
+		const [redirect, restore] = saved(mocks.saveFilament);
+		expect(restore.next).toEqual(redirect.prev);
+		expect(restore.prev).toEqual(redirect.next);
+		expect(restore.next.moved_from).toBeUndefined();
+		expect(result.success).toBe(false);
+		expect(result.message).toBe(
+			'Failed to record the redirect on "Red". The redirect was undone and nothing was deleted.'
+		);
+		expect(mocks.deleteEntity).not.toHaveBeenCalled();
+	});
+
+	it('says so when undoing a save fails too', async () => {
+		catalog['acme/PLA/gone'] = { id: 'gone', uuid: S(1) };
+		catalog['acme/PLA/gone/red'] = { id: 'red', slug: 'red', name: 'Red', uuid: S(3), sizes: [] };
+		catalog['acme/PLA/gone/blue'] = {
+			id: 'blue',
+			slug: 'blue',
+			name: 'Blue',
+			uuid: S(4),
+			sizes: []
+		};
+		catalog['acme/PLA/keep'] = { id: 'keep', uuid: S(2), name: 'Keep' };
+		catalog['acme/PLA/keep/red'] = { id: 'red', slug: 'red', name: 'Red', uuid: S(5), sizes: [] };
+		catalog['acme/PLA/keep/blue'] = {
+			id: 'blue',
+			slug: 'blue',
+			name: 'Blue',
+			uuid: S(6),
+			sizes: []
+		};
+		// Keep and Red save; Blue fails. Undoing Red works, undoing Keep throws.
+		let filamentSaves = 0;
+		mocks.saveFilament.mockImplementation(async () => {
+			if (++filamentSaves > 1) throw new Error('quota');
+			return true;
+		});
+		mocks.saveVariant.mockImplementation(async (_b, _m, _f, v) => v !== 'blue');
+
+		const result = await redirectAndDelete({ ...SOURCE, uuid: S(1) }, TARGET);
+
+		expect(mocks.saveVariant.mock.calls.map((call) => call[3])).toEqual(['red', 'blue', 'red']);
+		expect(mocks.saveFilament).toHaveBeenCalledTimes(2);
+		expect(result.success).toBe(false);
+		expect(result.message).toBe(
+			'Failed to record the redirect on "Blue", and undoing the rest of the redirect failed on "Keep": it keeps part of it as a pending change. Nothing was deleted.'
+		);
+		expect(mocks.deleteEntity).not.toHaveBeenCalled();
+	});
+
 	it('saves and deletes nothing when the entries under the source cannot be read', async () => {
 		catalog['acme/PLA/keep'] = { id: 'keep', uuid: S(2) };
 		mocks.loadVariants.mockRejectedValue(new Error('Failed to load variants'));
@@ -475,6 +579,97 @@ describe('redirectAndDelete: descendants', () => {
 		expect(result.message).toMatch(/nothing was deleted/);
 		expect(mocks.saveFilament).not.toHaveBeenCalled();
 		expect(mocks.deleteEntity).not.toHaveBeenCalled();
+	});
+});
+
+/** `pair_sizes` in ofd/merge.py pairs the same way; a divergence redirects to the wrong spool. */
+describe('pairSpools', () => {
+	const spool = (weight: number, extra: Record<string, unknown> = {}) => ({
+		filament_weight: weight,
+		diameter: 1.75,
+		...extra
+	});
+
+	it('pairs a regular spool with the regular target, never a refill (the Spectrum case)', () => {
+		const target = [spool(1000)];
+		const source = [
+			spool(1000, { spool_refill: true, container_material: 'refill', ean: 'X' }),
+			spool(1000, { ean: 'Y' })
+		];
+		expect(pairSpools(source, target)).toEqual([-1, 0]);
+	});
+
+	it('takes either refill marker', () => {
+		expect(pairSpools([spool(1000, { spool_refill: true })], [spool(1000)])).toEqual([-1]);
+		expect(
+			pairSpools(
+				[spool(1000, { container_material: 'refill' })],
+				[spool(1000, { spool_refill: true })]
+			)
+		).toEqual([0]);
+	});
+
+	it('needs the same weight and diameter', () => {
+		expect(pairSpools([spool(1000)], [spool(750), { ...spool(1000), diameter: 2.85 }])).toEqual([
+			-1
+		]);
+	});
+
+	it('pairs in order when nothing tells the spools apart', () => {
+		expect(pairSpools([spool(1000), spool(1000)], [spool(1000), spool(1000)])).toEqual([0, 1]);
+	});
+
+	it('lets a shared barcode beat list order', () => {
+		const target = [spool(1000, { gtin: 'A' }), spool(1000, { gtin: 'B' })];
+		expect(pairSpools([spool(1000, { gtin: 'B' }), spool(1000)], target)).toEqual([1, 0]);
+		// gtin and ean are one set of barcodes, trimmed.
+		expect(pairSpools([spool(1000, { ean: ' B ' })], target)).toEqual([1]);
+	});
+
+	it('never pairs spools whose barcodes conflict', () => {
+		expect(pairSpools([spool(1000, { gtin: 'A' })], [spool(1000, { ean: 'B' })])).toEqual([-1]);
+		// A spool without a barcode is still a candidate.
+		expect(pairSpools([spool(1000, { gtin: 'A' })], [spool(1000)])).toEqual([0]);
+		expect(pairSpools([spool(1000, { gtin: ' ' })], [spool(1000, { gtin: 'B' })])).toEqual([0]);
+	});
+
+	it('pairs by article number before order, and never across different ones', () => {
+		const target = [
+			spool(1000, { article_number: 'PLA-1' }),
+			spool(1000, { article_number: 'PLA-2' })
+		];
+		expect(pairSpools([spool(1000, { article_number: ' PLA-2 ' })], target)).toEqual([1]);
+		expect(pairSpools([spool(1000, { article_number: 'PLA-3' })], target)).toEqual([-1]);
+		// A spool without one takes the first free spool.
+		expect(pairSpools([spool(1000, { article_number: 'PLA-2' }), spool(1000)], target)).toEqual([
+			1, 0
+		]);
+	});
+
+	it('ranks a barcode above an article number', () => {
+		const target = [spool(1000, { article_number: 'A1' }), spool(1000, { gtin: 'G' })];
+		expect(
+			pairSpools([spool(1000, { article_number: 'A1', gtin: 'G' }), spool(1000)], target)
+		).toEqual([1, 0]);
+	});
+
+	it('reuses a target spool only when there is no free one left', () => {
+		const target = [spool(1000, { gtin: 'A' }), spool(250)];
+		expect(pairSpools([spool(1000), spool(1000, { gtin: 'A' }), spool(250)], target)).toEqual([
+			0, 0, 1
+		]);
+		// The later pass: the first compatible target, paired or not.
+		expect(pairSpools([spool(1000), spool(1000)], [spool(500), spool(1000), spool(1000)])).toEqual([
+			1, 2
+		]);
+		expect(pairSpools([spool(1000), spool(1000), spool(1000)], [spool(1000), spool(1000)])).toEqual(
+			[0, 1, 0]
+		);
+	});
+
+	it('pairs nothing onto no spools', () => {
+		expect(pairSpools([spool(1000)], [])).toEqual([-1]);
+		expect(pairSpools([], [spool(1000)])).toEqual([]);
 	});
 });
 
