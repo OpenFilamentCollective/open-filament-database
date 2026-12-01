@@ -1,0 +1,22 @@
+[
+  {
+    "uuid": "67f63044-92aa-40a2-848b-091d98d8b88f",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "empty_spool_weight": 250,
+    "spool_core_diameter": 100,
+    "discontinued": false
+  },
+  {
+    "uuid": "b98f6ebc-4f90-42e7-8330-7512bfc509ef",
+    "filament_weight": 750,
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "3fa6e036-cf34-4e5b-a7ae-19f2643e08b7",
+    "filament_weight": 250,
+    "diameter": 1.75,
+    "discontinued": false
+  }
+]

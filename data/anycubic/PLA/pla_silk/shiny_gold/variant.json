@@ -4,6 +4,7 @@
   "name": "Shiny Gold",
   "color_hex": "#F2A900",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

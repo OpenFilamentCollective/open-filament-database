@@ -1,0 +1,8 @@
+{
+  "uuid": "81cf1c5d-1735-4133-be38-571a1578c00f",
+  "id": "stardust_hyper_pla",
+  "name": "Stardust Hyper PLA",
+  "diameter_tolerance": 0.02,
+  "density": 1.24,
+  "discontinued": false
+}

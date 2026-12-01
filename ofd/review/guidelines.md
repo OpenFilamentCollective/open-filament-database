@@ -34,7 +34,10 @@ Before writing any finding, read the "Reviewer Myths" section of
 `.github/copilot-instructions.md`. Each myth there was asserted in a real review here and
 is wrong. In short:
 
-- UUIDs derive from the `id`, never from `name`; renaming a display name is harmless.
+- The canonical `uuid` is a random UUIDv4 stored in the file, not derived from `id`
+  or `name`. It survives renames and moves; when an entity is merged or moved away,
+  its old UUID is listed in the survivor's `moved_from`. CI checks both, so never
+  write a finding about `uuid` or `moved_from`. Renaming a display name is harmless.
 - A filament with no colours yet (or a brand with no materials) is incomplete, not
   broken, orphaned or unreachable. You may note that colours can be added; never call
   it unusable or suggest removing it.
@@ -122,9 +125,13 @@ first. Check every changed file against it.
 10. **Wrong place in the tree.** A colour submitted as a filament; a filament id named
     after a colour; the wrong material folder (PA12 under PA6, TPU under TPE); a
     variant named after the product line.
-11. **Changed identity.** Existing ids, folder names and `uuid`s never change. A move
-    or merge must keep the UUID or list the old one in `moved_from`. Deletions need a
-    stated reason. Flag an edit that silently turns one colour into another.
+11. **Changed identity.** An existing entity's `id` never changes in place. A move,
+    rename or merge shows up as deleted files plus added ones; that alone is not a
+    finding. Flag an edit that silently turns one colour into another. Never write a
+    finding, or a summary sentence, about `uuid` or `moved_from`: the canonical `uuid`
+    is a stored random UUIDv4 that travels with the file, a moved or merged entity's
+    old UUIDs are listed in `moved_from`, and CI checks both (`ofd uuid check` and the
+    UUID continuity workflow), which you can't do from the diff.
 12. **Sizes.** Duplicate rows; diameter other than 1.75 / 2.85 / 3.00; weight or
     diameter that disagree with the SKU / article number; article-number prefixes
     inconsistent with siblings.
@@ -302,7 +309,9 @@ Return one JSON object matching the provided schema:
 - `summary`: 1-3 sentences for the maintainer: what the PR does and whether it looks
   ready to merge. Plain and short. Count things exactly ("9 new colours, 2 updated"),
   and say only what you checked. Never call a value "proven" or "verified": a script
-  decides that after you answer, and its verdict is shown next to your summary.
+  decides that after you answer, and its verdict is shown next to your summary. A
+  sentence that cites a TDS, SDS, datasheet or page MUST link it with a markdown link:
+  "matches the [TDS](https://...)".
 - `findings`: problems a human should act on, each one something you saw on a source or
   in the repository. Before saying something is missing from a page, search the whole
   page text for it (article numbers, or the product under an older name). Before saying
@@ -316,6 +325,11 @@ Return one JSON object matching the provided schema:
   saying what to change. No praise, no restating what the diff does. Never suggest
   removing a field the schema requires (a filament's `density` and
   `diameter_tolerance`, for example); ask for the sourced value instead.
+  A finding that cites a TDS, SDS, datasheet or page MUST include
+  `evidence.source_url` with that document's URL, plus the verbatim `quote` and the
+  `value` it gives. When the finding isn't about one value (a dead link, a sheet for
+  another product), put the link in the message instead, as `[datasheet](https://...)`.
+  A finding that cites a document without linking it is not posted.
 - `enrichments`: values you found, as described above.
 - `proofs`: as described under "Proof mode"; an empty array when nothing is listed
   or nothing could be proven.

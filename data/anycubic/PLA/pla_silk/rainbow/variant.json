@@ -4,6 +4,7 @@
   "name": "Rainbow",
   "color_hex": "#FF41B8",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

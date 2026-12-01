@@ -6,5 +6,8 @@
   ],
   "id": "gold",
   "name": "Gold",
-  "color_hex": "#F4A925"
+  "color_hex": "#F4A925",
+  "traits": {
+    "silk": true
+  }
 }

@@ -5,5 +5,8 @@
   ],
   "id": "rose_gold",
   "name": "Rose Gold",
-  "color_hex": "#BA9594"
+  "color_hex": "#BA9594",
+  "traits": {
+    "silk": true
+  }
 }

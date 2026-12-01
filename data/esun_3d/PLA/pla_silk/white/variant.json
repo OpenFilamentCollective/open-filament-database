@@ -2,5 +2,8 @@
   "uuid": "cf27e931-783a-4968-8534-08db7e1e4fed",
   "id": "white",
   "name": "White",
-  "color_hex": "#FFFFFF"
+  "color_hex": "#FFFFFF",
+  "traits": {
+    "silk": true
+  }
 }

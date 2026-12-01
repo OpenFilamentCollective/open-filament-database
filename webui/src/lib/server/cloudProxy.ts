@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/public';
 import { normalizeSizes } from '$lib/utils/legacySizes';
+import { foldCloudColorHexes } from '$lib/utils/colorHex';
 
 export const IS_CLOUD = env.PUBLIC_APP_MODE === 'cloud';
 export const IS_LOCAL = env.PUBLIC_APP_MODE !== 'cloud';
@@ -143,12 +144,14 @@ function normalizeEntityId(entity: any): any {
  * on-disk variant.json + sizes.json format. Sizes and purchase links carry
  * synthetic UUIDs in the cloud dataset that have no meaning locally; keeping
  * them would cause schema validation to fail and leak UUIDs into submitted
- * PRs. Also rewrites purchase_links.store_id from UUID to slug.
+ * PRs. Also rewrites purchase_links.store_id from UUID to slug, and folds the
+ * dataset's `color_hexes` back into `color_hex` so multi-colour variants keep
+ * every colour.
  */
 function normalizeCloudVariant(variant: any, storeMap: Map<string, string>): any {
 	if (!variant || typeof variant !== 'object') return variant;
 
-	const result = { ...variant };
+	const result = foldCloudColorHexes({ ...variant });
 	// Align id with slug so downstream save logic doesn't persist the UUID.
 	if (result.slug) result.id = result.slug;
 
@@ -204,7 +207,9 @@ async function transformCloudResponse(data: any, localPath: string): Promise<any
 		/^\/api\/brands\/([^/]+)\/materials\/([^/]+)\/filaments\/([^/]+)\/variants$/
 	);
 	if (variantsMatch && data && typeof data === 'object' && 'variants' in data) {
-		return data.variants.map(normalizeEntityId);
+		// The list feeds copy/duplicate, so multi-colour variants need their full
+		// `color_hex` here too.
+		return data.variants.map((variant: any) => foldCloudColorHexes(normalizeEntityId(variant)));
 	}
 
 	// Variant detail: strip cloud-only UUID fields from sizes/purchase_links and

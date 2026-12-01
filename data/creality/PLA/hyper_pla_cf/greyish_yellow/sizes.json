@@ -3,11 +3,24 @@
     "uuid": "8ef9e58f-ca99-4893-9b43-42ee18a66965",
     "filament_weight": 1000,
     "diameter": 1.75,
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "crealitystore",
         "url": "https://store.creality.com/products/hyper-pla-cf"
       }
     ]
+  },
+  {
+    "uuid": "b11c460f-94d9-487d-82ab-da8054d03a20",
+    "filament_weight": 750,
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "58db5e12-0f0f-4c79-ae6d-34e95f88dcfe",
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "discontinued": false
   }
 ]

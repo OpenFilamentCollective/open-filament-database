@@ -3,11 +3,24 @@
     "uuid": "f89bbeda-c474-4d0f-9daf-569c5dbcb0fd",
     "filament_weight": 1000,
     "diameter": 1.75,
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "crealitystore",
         "url": "https://store.creality.com/products/cr-wood-printing-filament-1-75mm-1kg"
       }
     ]
+  },
+  {
+    "uuid": "17b2d6cb-6a52-48dd-ae30-a9e0f8e184bb",
+    "filament_weight": 750,
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "b03d2dc4-e2ee-42b8-9ca4-fed50d689d9b",
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "discontinued": false
   }
 ]

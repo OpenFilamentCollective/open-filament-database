@@ -2,6 +2,19 @@
   {
     "uuid": "749f7f01-9386-499e-91d8-a937e1f1e3bd",
     "filament_weight": 1000,
-    "diameter": 1.75
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "b3174d86-2ab2-4d95-8a86-6e245e96d7ba",
+    "filament_weight": 750,
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "2b09cbe9-42da-4606-946f-0aa0708107b1",
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "discontinued": false
   }
 ]

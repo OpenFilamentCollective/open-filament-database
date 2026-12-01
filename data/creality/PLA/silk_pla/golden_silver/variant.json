@@ -6,6 +6,7 @@
     "#ABACB0",
     "#F6C500"
   ],
+  "discontinued": false,
   "traits": {
     "silk": true,
     "coextruded": true

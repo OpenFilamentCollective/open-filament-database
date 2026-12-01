@@ -25,8 +25,9 @@ Target selection (what to keep):
 
 Merge strategy:
 - Same as merge_data: existing values in the target win; new data only
-  fills missing/empty fields.  Sizes are deduplicated by
-  (filament_weight, diameter).
+  fills missing/empty fields.  Each spool is paired with the target spool
+  it describes (ofd.merge.pair_sizes) and fills its gaps; unpaired spools
+  are appended with their own UUIDs.
 
 Examples:
     # Preview what would be merged
@@ -47,7 +48,7 @@ from collections import Counter
 from pathlib import Path
 
 from ofd.base import BaseScript, ScriptResult, register_script
-from ofd.merge import merge_has_errors, merge_trees, save_json
+from ofd.merge import SizePair, merge_has_errors, merge_trees, save_json
 from ofd.uuids import record_moved_from
 
 
@@ -302,7 +303,8 @@ class DeduplicateDataScript(BaseScript):
             if not src.exists():
                 continue
             self.log(f"\nMerging: {src.name} -> {tgt.name}")
-            actions = merge_trees(tgt, src)
+            size_pairs: dict[Path, list[SizePair]] = {}
+            actions = merge_trees(tgt, src, size_pairs=size_pairs)
             all_actions.extend(actions)
             for a in actions:
                 self.log(f"  {a}")
@@ -312,7 +314,7 @@ class DeduplicateDataScript(BaseScript):
             if delete_source and not merge_has_errors(actions):
                 # Preserve the merged-away directory's canonical UUIDs so old
                 # references still resolve to the surviving target.
-                recorded = record_moved_from(tgt, src)
+                recorded = record_moved_from(tgt, src, size_pairs=size_pairs)
                 if recorded:
                     self.log(
                         f"  Recorded {len(recorded)} former UUID(s) into {tgt.name} moved_from"

@@ -345,13 +345,14 @@ describe('loadPrChanges: a reviewer committed a suggestion', () => {
 });
 
 describe('loadPrChanges: legacy size fields', () => {
-	it('does not report the spool_refill migration as a change the PR made', async () => {
+	it('shows a size-level spool_refill the PR dropped as a change', async () => {
 		const F = 'data/acme/PLA/basic';
 		const sizes = j([{ filament_weight: 1000, diameter: 1.75, spool_refill: false }]);
 		const variant = j({ id: 'red', name: 'Red', color_hex: '#FF0000' });
 		gh.trees.base = { [`${F}/red/variant.json`]: variant, [`${F}/red/sizes.json`]: sizes };
 		gh.trees.main = { ...gh.trees.base };
-		// The editor saved the variant: name changed, spool_refill dropped by the size form.
+		// An older editor saved the variant: name changed, and its size form dropped
+		// spool_refill. The field is source data, so the loaded PR shows that it went.
 		gh.trees.head = {
 			[`${F}/red/variant.json`]: j({ id: 'red', name: 'Signal Red', color_hex: '#FF0000' }),
 			[`${F}/red/sizes.json`]: j([{ filament_weight: 1000, diameter: 1.75, discontinued: false }])
@@ -363,8 +364,7 @@ describe('loadPrChanges: legacy size fields', () => {
 
 		const result = await loadPrChanges('token', 900, PR);
 		const red = result!.changes.find((c) => c.entity.id === 'red')!;
-		// Both sides in the same shape: the only difference is the name.
-		expect(red.originalData.sizes).toEqual(red.data.sizes);
+		expect(red.originalData.sizes[0].spool_refill).toBe(false);
 		expect(red.data.sizes[0]).not.toHaveProperty('spool_refill');
 		expect(red.data.name).toBe('Signal Red');
 		expect(result!.conflicts).toEqual([]);

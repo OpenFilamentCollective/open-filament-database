@@ -5,5 +5,8 @@
   ],
   "id": "champagne",
   "name": "Champagne",
-  "color_hex": "#F3CFB2"
+  "color_hex": "#F3CFB2",
+  "traits": {
+    "silk": true
+  }
 }

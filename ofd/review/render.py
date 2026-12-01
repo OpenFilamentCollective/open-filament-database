@@ -1,15 +1,17 @@
 """
-Markdown for the summary comment and the inline review comments.
+Markdown for the summary comment, the inline review comments and the job summary.
 
-The summary is one comment per PR, found by ``MARKER`` and edited in place. It says
-only what needs doing: what the PR does, its problems, and whether it can auto-merge.
-The reasons behind the rules live in ``docs/automated-review.md``, linked from it.
-The AI part sits between ``AI_START``/``AI_END`` so a free re-check after a push can
-keep the last model review instead of wiping it.
+The summary is one comment per PR, found by ``MARKER`` and edited in place. It is for
+the contributor and says only what they need: what the PR does and what to fix. No
+commit SHAs, cost, proofs or auto-merge reasoning: those are in ``job_summary`` (the
+workflow run), the ``Auto-merge`` check and the ``auto-merge`` label. The AI part sits
+between ``AI_START``/``AI_END`` so a free re-check after a push can keep the last model
+review instead of wiping it.
 """
 
 import json
 import re
+from urllib.parse import quote
 
 from ofd.review.gitdata import ChangedFile
 from ofd.review.jsonlines import line_of
@@ -32,6 +34,43 @@ def quiet(text) -> str:
     return re.sub(r"@(?=[A-Za-z0-9])", "@\u2060", str(text))
 
 
+# Characters that would end a markdown link target early (a trailing backslash escapes
+# the closing parenthesis), or let `quiet` break it.
+_URL_UNSAFE = re.compile(r"[\s()<>\[\]`\"@\\]")
+_URL_PARTS = re.compile(
+    r"(https?://)([^/?#\s()<>\[\]`\"@\\]+)((?:[/?#].*)?)", re.IGNORECASE | re.DOTALL
+)
+
+
+def safe_url(url) -> str | None:
+    """``url`` escaped for a markdown link target, or None if it isn't http(s).
+
+    URLs come from the model or the PR: a ``)`` or a space would end the link early and
+    let the rest of the text through as markdown, and ``quiet`` would mangle an ``@``.
+    """
+    match = _URL_PARTS.fullmatch(url.strip()) if isinstance(url, str) else None
+    if not match:
+        return None
+    scheme, host, rest = match.groups()
+    return scheme + host + _URL_UNSAFE.sub(lambda m: quote(m.group(), safe=""), rest)
+
+
+def md_link(label: str, url) -> str:
+    """``[label](url)``, or "" when ``url`` isn't a safe http(s) link."""
+    target = safe_url(url)
+    if not target:
+        return ""
+    text = re.sub(r"([\\\[\]])", r"\\\1", quiet(label))
+    return f"[{text}]({target})"
+
+
+def source_link(finding: dict) -> str:
+    """`` · [source](url)`` for a finding whose evidence names its page."""
+    evidence = finding.get("evidence")
+    link = md_link("source", evidence.get("source_url")) if isinstance(evidence, dict) else ""
+    return f" · {link}" if link else ""
+
+
 def parse_spend(body: str) -> float:
     match = SPEND.search(body or "")
     return float(match.group(1)) if match else 0.0
@@ -50,34 +89,24 @@ def _sorted(items: list[dict], key: str) -> list[dict]:
 
 
 def _value_line(e: dict) -> str:
-    note = f" ({quiet(e['note'])})" if e.get("note") else ""
-    value = json.dumps(e["value"], ensure_ascii=False)
-    return f"- `{e['pointer']}` = `{value}` ({e['confidence']}, [source]({e['source_url']})){note}"
+    """``- `/pointer` = `value` ([source](url))``: the value and where it is from, nothing else."""
+    value = quiet(json.dumps(e["value"], ensure_ascii=False))
+    link = md_link("source", e.get("source_url"))
+    return f"- `{e['pointer']}` = `{value}`" + (f" ({link})" if link else "")
 
 
 def suggestion_body(suggestion) -> str:
-    lines = ["Found by the bot; check the source before committing:"]
+    sources = {e.get("source_url") for e in suggestion.enrichments} - {None, ""}
+    lines = [f"Suggested from the source{'s' if len(sources) > 1 else ''}:"]
     lines += [_value_line(e) for e in suggestion.enrichments]
     lines += ["", "```suggestion", *suggestion.replacement, "```"]
     return "\n".join(lines)
-
-
-def finding_tag(finding: dict, verdicts: dict | None) -> str:
-    """How far a model finding has been checked by a script."""
-    verdict = (verdicts or {}).get((finding.get("path"), finding.get("pointer") or ""))
-    if verdict and verdict.get("verdict") == "verified":
-        return " **(verified on the brand's site)**"
-    if finding.get("evidence"):
-        reason = f": {quiet(verdict['reason'])}" if verdict and verdict.get("reason") else ""
-        return f" _(unverified{reason})_"
-    return " _(AI opinion)_"
 
 
 def inline_comments(
     model_review: dict | None,
     outcome,
     changes: list[ChangedFile],
-    verdicts: dict | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """``(comments, not_placed)`` for the PR review API.
 
@@ -101,7 +130,7 @@ def inline_comments(
                 "line": line,
                 "side": "RIGHT",
                 "body": f"{ICONS.get(finding['severity'], '')} {quiet(finding['message'])}"
-                + finding_tag(finding, verdicts),
+                + source_link(finding),
             }
         )
     for suggestion in outcome.suggestions if outcome else []:
@@ -131,30 +160,16 @@ def ai_section(result: dict) -> str:
     reviewed = model.get("carried_from") or result["head_sha"]
     lines = [AI_START, f"<!-- ofd-ai-review:sha={reviewed} -->"]
     if model.get("error"):
-        lines += [f"_The AI review didn't complete: {quiet(model['error'])}_", ""]
+        # Why is in the job summary; the contributor can't do anything about it.
+        lines += ["_The AI review didn't complete._", ""]
         return "\n".join(lines + [AI_END])
-    # Reused on the same commit (a reopen, a label change): nothing to explain.
-    if model.get("carried_from") and reviewed != result["head_sha"]:
-        lines += [
-            f"_AI review of `{reviewed[:7]}`, carried over: the new commits only apply its "
-            "suggestions._",
-            "",
-        ]
     if model.get("summary", "").strip():
         lines += [quiet(model["summary"].strip()), ""]
 
-    verdicts = verdict_map(result)
     lines += [
-        _bullet(f["severity"], f["path"], f["message"], f.get("pointer", ""))
-        + finding_tag(f, verdicts)
+        _bullet(f["severity"], f["path"], f["message"], f.get("pointer", "")) + source_link(f)
         for f in _sorted(result.get("not_placed") or [], "severity")
     ]
-    unread = [s for s in result.get("sources", []) if not s.get("ok")]
-    if unread:
-        lines.append(
-            "- ⚪ Couldn't read, check by hand: "
-            + ", ".join(f"<{s['url']}> ({quiet(s['error'])})" for s in unread)
-        )
     inline = len(model.get("findings", [])) - len(result.get("not_placed") or [])
     suggestions = result.get("suggestion_count", 0)
     bits = []
@@ -169,20 +184,19 @@ def ai_section(result: dict) -> str:
 
     if result.get("manual"):
         lines += ["<details><summary>Data found outside the diff (add by hand)</summary>", ""]
-        for enrichment, why in result["manual"]:
-            lines.append(f"`{enrichment['path']}`, {why}:")
-            lines.append(_value_line(enrichment))
-        lines += ["", "</details>", ""]
-    lines.append(f"<sub>{model.get('model')} · ${model.get('cost_usd', 0):.2f}</sub>")
+        by_path: dict[str, list[dict]] = {}
+        for enrichment, _why in result["manual"]:
+            by_path.setdefault(enrichment["path"], []).append(enrichment)
+        for path, enrichments in by_path.items():
+            lines.append(f"`{path}`:")
+            lines += [_value_line(e) for e in enrichments]
+            lines.append("")
+        lines += ["</details>", ""]
     return "\n".join(lines + [AI_END])
 
 
-def verdict_map(result: dict) -> dict:
-    return {(v["path"], v["pointer"]): v for v in result.get("finding_verdicts") or []}
-
-
-def proofs_section(result: dict) -> list[str]:
-    """The changed values a script checked on the brand's site, folded away."""
+def proofs_table(result: dict) -> list[str]:
+    """The changed values a script checked on the brand's site, for the job summary."""
     from ofd.automerge.proof import PROVABLE, Leaf, classify
 
     provable = [
@@ -195,7 +209,7 @@ def proofs_section(result: dict) -> list[str]:
     proofs = result.get("proofs") or {}
     proven = sum(1 for leaf in provable if (proofs.get(leaf.key) or {}).get("ok"))
     lines = [
-        f"<details><summary>Changed values: {proven} of {len(provable)} proven</summary>",
+        f"**Changed values:** {proven} of {len(provable)} proven",
         "",
         "| Value | | Source |",
         "|---|---|---|",
@@ -204,86 +218,118 @@ def proofs_section(result: dict) -> list[str]:
         verdict = proofs.get(leaf.key) or {}
         value = quiet(json.dumps(leaf.after, ensure_ascii=False))
         if verdict.get("ok"):
-            source = (verdict.get("proof") or {}).get("source_url", "")
-            cell = f"✅ | [brand page]({source})"
+            source = (verdict.get("proof") or {}).get("source_url")
+            cell = f"✅ | {md_link('brand page', source) or 'brand page'}"
         else:
             cell = f"❌ | {quiet(verdict.get('reason') or 'no proof found')}"
         lines.append(f"| `{leaf.path}` `{leaf.pointer}` = `{value}` | {cell} |")
-    return lines + ["", "</details>", ""]
+    return lines + [""]
 
 
-def automerge_section(result: dict) -> list[str]:
-    """One line: whether auto-merge would take this PR, from the checklist itself.
+def job_summary(result: dict) -> str:
+    """What maintainers may want that the PR comment leaves out, for the workflow run.
 
-    ``result["automerge"]`` is ``ofd.review.run.automerge_status``: every condition the
-    Auto-merge check evaluates except the ones that can't be judged yet
-    (``eligibility.LATER``), so this line can't promise a merge the check won't do.
+    The model and its cost, why the AI review failed, the sustainability gate's
+    problems (its status links here), who set a flip-flopping value when, sources
+    nobody could read, and the proofs. Auto-merge's reasons are on the ``Auto-merge``
+    check.
     """
-    status = result.get("automerge")
-    if not status or not result.get("has_data"):
-        return []
-    repo = result.get("repo") or ""
-    link = f"https://github.com/{repo}/pull/{result['pr']}/checks" if repo else ""
-    check = f"[Auto-merge check]({link})" if link else "Auto-merge check"
-    holds = [f"{i['id']} {quiet(i['detail'])}" for i in status["items"] if not i["ok"]]
-    if holds:
-        verdict = f"held back: {'; '.join(holds)}."
-    elif status.get("mode") != "on":
-        verdict = (
-            f"nothing holds it, but auto-merge is in {status.get('mode')} mode, "
-            "so a maintainer merges it."
-        )
+    lines = [f"## AI review of #{result.get('pr')} at `{result['head_sha'][:7]}`", ""]
+    model = result.get("model") or {}
+    if model.get("error"):
+        lines += [f"**AI review didn't complete:** {quiet(model['error'])}", ""]
+    elif model.get("carried_from"):
+        lines += [f"**AI review:** carried over from `{model['carried_from'][:7]}`.", ""]
+    elif model:
+        lines += [
+            f"**AI review:** `{model.get('model', '?')}`, ${model.get('cost_usd', 0):.2f} "
+            f"(${result.get('spent_usd', 0):.2f} on this PR so far).",
+            "",
+        ]
     else:
-        verdict = (
-            "nothing holds it now, so it can merge on its own at 22:00 Copenhagen time "
-            "once every other check has been green for an hour and GitHub reports no "
-            "conflicts (`hold` stops it)."
+        lines += ["**AI review:** didn't run.", ""]
+
+    sus = result.get("sustainability") or {}
+    gate = sus.get("gate") or {}
+    warnings = [
+        f"- 🟡 `{entry['path']}` `{entry['pointer']}`: {quiet(w)}"
+        for entry in sus.get("entries") or []
+        for w in entry.get("warnings") or []
+    ]
+    if gate.get("failures") or warnings:
+        lines.append(
+            f"**Sustainability sources:** {gate.get('state')}, {quiet(gate.get('description'))}"
         )
-    return [f"**Auto-merge:** {verdict} The {check} decides.", ""]
+        lines += [f"- {quiet(f)}" for f in gate.get("failures") or []]
+        lines += warnings
+        lines.append("")
+
+    if result.get("flipflops"):
+        lines.append("**Flip-flops:**")
+        lines += [f"- `{ff['path']}`: {quiet(ff['message'])}" for ff in result["flipflops"]]
+        lines.append("")
+
+    unread = [s for s in result.get("sources") or [] if not s.get("ok")]
+    if unread:
+        lines.append("**Couldn't read, check by hand:**")
+        for s in unread:
+            # The URL comes from the PR: link it only when it is a safe http(s) target.
+            url = safe_url(s["url"])
+            where = f"<{url}>" if url else f"`{quiet(s['url'])}`"
+            lines.append(f"- {where} ({quiet(s.get('error') or 'unreadable')})")
+        lines.append("")
+
+    lines += proofs_table(result)
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def sustainability_section(result: dict) -> list[str]:
+    """One line, and only while the gate fails: its problems are listed in the run."""
     sus = result.get("sustainability") or {}
     gate = sus.get("gate") or {}
-    if not sus.get("touched"):
+    if not sus.get("touched") or gate.get("state") in (None, "success"):
         return []
-    why = f"([why]({doc_link(result, 'sustainability-data')}))"
-    if gate.get("override"):
-        return [
-            f"- 🌱 Sustainability: {len(gate.get('failures', []))} problem(s) overridden by "
-            f"{gate['override']}.",
-        ]
-    if gate.get("state") == "success":
-        return [f"- 🌱 Sustainability: {gate.get('description')}."]
-
-    lines = [f"- 🌱 **Sustainability blocked** {why}:"]
-    lines += [f"  - 🔴 {quiet(f)}" for f in gate.get("failures") or []]
-    for entry in sus.get("entries", []):
-        where = f"`{entry['path']}` `{entry['pointer']}`"
-        lines += [f"  - 🟡 {where}: {quiet(w)}" for w in entry["warnings"]]
-    return lines
-
-
-def claims_section(result: dict) -> list[str]:
+    count = len(gate.get("failures") or []) or 1
     return [
-        f"- 🏷️ `{brand}` is claimed: {', '.join('@' + r for r in reps)} must approve "
-        "(`Brand sign-off`)."
-        for brand, reps in (result.get("claimed_brands") or {}).items()
+        f"- 🌱 The sustainability data has {count} problem{'s' if count != 1 else ''}: see "
+        f"Details on the `Sustainability sources` check "
+        f"([rules]({doc_link(result, 'sustainability-data')}))."
     ]
 
 
+def claims_section(result: dict) -> list[str]:
+    lines = []
+    for brand, reps in (result.get("claimed_brands") or {}).items():
+        who = ", ".join("@" + r for r in reps)
+        who = f"one of {who}" if len(reps) > 1 else who
+        lines.append(f"- 🏷️ `{brand}` is a claimed brand: {who} must approve this PR.")
+    return lines
+
+
+def flipflop_line(ff: dict) -> str:
+    """A value the PR sets back to an earlier one, or one that keeps changing."""
+
+    def shown(value) -> str:
+        if value is None:
+            return "(not set)"
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+    values = [c.get("value") for c in ff.get("timeline") or []][-5:] + [ff.get("new_value")]
+    steps = " → ".join(f"`{quiet(shown(v))}`" for v in values)
+    how = "been changed back and forth" if ff.get("kind") == "revert" else "changed several times"
+    return (
+        f"- 🔁 `{ff['path']}`: `{ff['pointer']}` has {how} before ({steps}). "
+        "Please add the source for this value to the PR description."
+    )
+
+
 def summary(
-    result: dict,
-    previous_ai: str = "",
-    run_url: str = "",
-    merge_url: str = "",
-    editor_url: str = "",
+    result: dict, previous_ai: str = "", merge_url: str = "", editor_url: str = ""
 ) -> str:
     lines = [
         MARKER,
         f"<!-- ofd-ai-review:spent={result.get('spent_usd', 0):.2f} -->",
-        f"**Automated review** of `{result['head_sha'][:7]}` · "
-        f"[how this works]({doc_link(result)})",
+        "**Automated review**",
         "",
     ]
     ai = ai_section(result)
@@ -297,40 +343,37 @@ def summary(
         _bullet(f["level"], f["path"], f["message"], f.get("pointer", ""))
         for f in _sorted(result.get("findings", []), "level")
     ]
-    issues += [
-        f"- 🔁 `{ff['path']}`: {quiet(ff['message'])}" for ff in result.get("flipflops") or []
-    ]
+    issues += [flipflop_line(ff) for ff in result.get("flipflops") or []]
     if issues:
         lines += issues + [""]
-    if not ai and not result.get("model") and result.get("has_data"):
-        lines += ["<sub>No AI review on this run; comment `/review` for one.</sub>", ""]
-
-    lines += automerge_section(result)
-    lines += proofs_section(result)
-    footer = []
-    if merge_url:
-        footer.append(f"**Maintainers:** [✅ LGTM & merge]({merge_url})")
     if editor_url:
         # The web editor's feedback page: loads the PR with its review comments, for the
         # contributor (or a maintainer) to fix there. See webui/src/routes/submissions.
-        footer.append(f"[✏️ Fix in the web editor]({editor_url})")
-    if run_url:
-        footer.append(f"<sub>[workflow run]({run_url})</sub>")
-    if footer:
-        lines.append(" · ".join(footer))
+        lines += [f"[✏️ Fix in the web editor]({editor_url})", ""]
+    if merge_url:
+        lines.append(f"**Maintainers:** [✅ LGTM & merge]({merge_url})")
     return "\n".join(lines).rstrip() + "\n"
+
+
+# What AI sections posted before the comment was trimmed for contributors still carry;
+# a free re-run (a draft, say) keeps the last section, so it is scrubbed on the way.
+_LEGACY = re.compile(
+    r"\n<sub>[^\n]*\$[0-9.]+</sub>(?=\n)"  # model and cost footer
+    r"|\n- ⚪ Couldn't read, check by hand: [^\n]*"
+    r"|\n_AI review of `[0-9a-f]+`, carried over: [^\n]*\n"
+    r"| _\((?:AI opinion|unverified[^\n]*?)\)_$"
+    r"| \*\*\(verified on the brand's site\)\*\*$",
+    re.MULTILINE,
+)
 
 
 def mark_outdated(section: str, head: str) -> str:
     """Flag a carried-over AI section that reviewed an older commit."""
+    section = _LEGACY.sub("", section)
     match = AI_SHA.search(section)
     if match and head.startswith(match.group(1)):
         return section
-    old = f" (`{match.group(1)[:7]}`)" if match else ""
-    notice = (
-        f"> ⚠️ **Outdated:** this AI review is of an earlier commit{old}. "
-        "Comment `/review` for a fresh one."
-    )
+    notice = "> ⚠️ **Outdated:** this AI review is of an earlier commit."
     # Replace any earlier notice rather than stacking them.
     section = re.sub(r"> ⚠️ \*\*Outdated:\*\*.*\n\n", "", section)
     head_line = AI_SHA.search(section)

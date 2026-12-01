@@ -4,6 +4,7 @@
   "name": "Purple",
   "color_hex": "#8B84D7",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

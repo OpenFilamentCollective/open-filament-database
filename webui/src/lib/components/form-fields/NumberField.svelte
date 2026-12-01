@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Tooltip from './Tooltip.svelte';
 	import { INPUT_CLASSES, LABEL_CLASSES, REQUIRED_INDICATOR } from '$lib/styles/formStyles';
+	import { blurOnWheel } from '$lib/utils/numberInput';
 
 	interface Props {
 		value: number | undefined;
@@ -35,5 +36,5 @@
 			{#if tooltip}<Tooltip text={tooltip} />{/if}
 		</label>
 	{/if}
-	<input {id} type="number" bind:value class={INPUT_CLASSES} {required} {placeholder} {step} {min} {max} />
+	<input {id} type="number" bind:value onwheel={blurOnWheel} class={INPUT_CLASSES} {required} {placeholder} {step} {min} {max} />
 </div>

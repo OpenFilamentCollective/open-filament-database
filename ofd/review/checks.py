@@ -149,34 +149,29 @@ class MaterialStats:
 
 
 def check_identity(change: ChangedFile) -> list[Finding]:
-    """Ids and uuids are atomic (#235): changing one breaks every reference to it."""
-    findings: list[Finding] = []
+    """Ids are atomic (#235): changing one breaks every reference to it.
+
+    UUIDs are not checked here. The diff is read with ``--no-renames``, so every move
+    looks like a delete, and a UUID that moved along or was recorded in ``moved_from``
+    can't be told apart from a lost one. UUID continuity is owned by CI:
+    ``.github/workflows/uuid_continuity.yaml`` (``python -m ofd uuid continuity``) and
+    the "Validate data - uuids" job (``python -m ofd uuid check``).
+    """
     before, after = change.before, change.after
-    if change.status == "D" and change.kind != "sizes":
-        findings.append(
-            Finding(
-                "entity_deleted",
-                "warning",
-                change.path,
-                f"Deletes this {change.kind}. If it moved or merged, the new entity needs "
-                f"its UUID in `moved_from`; if it was wrong, say where that is documented.",
-            )
-        )
     if not (isinstance(before, dict) and isinstance(after, dict)):
-        return findings
-    for key in ("id", "uuid"):
-        if key in before and before.get(key) != after.get(key):
-            findings.append(
-                Finding(
-                    "identity_changed",
-                    "error",
-                    change.path,
-                    f"`{key}` changed from {before.get(key)!r} to {after.get(key)!r}. Ids and "
-                    f"UUIDs never change once merged; edit the other fields instead.",
-                    f"/{key}",
-                )
-            )
-    return findings
+        return []
+    if "id" not in before or before.get("id") == after.get("id"):
+        return []
+    return [
+        Finding(
+            "identity_changed",
+            "error",
+            change.path,
+            f"`id` changed from {before.get('id')!r} to {after.get('id')!r}. Ids never "
+            f"change once merged; edit the other fields instead.",
+            "/id",
+        )
+    ]
 
 
 # --- filament -----------------------------------------------------------------
@@ -365,7 +360,7 @@ def check_variant(change: ChangedFile, head: TreeReader) -> list[Finding]:
                 "warning",
                 change.path,
                 f"`color_hex` went from {len(before_hexes)} colours to {after_count}. "
-                f"Multi-colour spools keep every colour (#327).",
+                "Multi-colour spools keep every colour.",
                 "/color_hex",
             )
         )

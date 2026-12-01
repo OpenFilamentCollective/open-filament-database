@@ -453,6 +453,86 @@ describe('cloudProxy', () => {
 			const data = await response.json();
 			expect(data.sizes[0].discontinued).toBe(true);
 		});
+
+		// #929: editing a variant deleted `spool_refill: false` from untouched spools.
+		it('keeps a size-level spool_refill: false', async () => {
+			fetchMock.mockImplementationOnce(() =>
+				Promise.resolve(
+					jsonResponse({
+						id: 'uuid-variant-red',
+						slug: 'red',
+						sizes: [{ id: 'uuid-1', diameter: 1.75, spool_refill: false, purchase_links: [] }]
+					})
+				)
+			);
+			const response = await proxyGetToCloud(variantPath);
+			const data = await response.json();
+			expect(data.sizes[0].spool_refill).toBe(false);
+			expect(data.sizes[0].container_material).toBeUndefined();
+		});
+
+		it('keeps a size-level spool_refill: true next to the migrated container_material', async () => {
+			fetchMock.mockImplementationOnce(() =>
+				Promise.resolve(
+					jsonResponse({
+						id: 'uuid-variant-red',
+						slug: 'red',
+						sizes: [
+							{
+								id: 'uuid-1',
+								diameter: 1.75,
+								spool_refill: true,
+								// The dataset writes the size's refill flag onto every link.
+								purchase_links: [
+									{ id: 'l', store_id: 'uuid-shop-1', url: 'https://x', spool_refill: true }
+								]
+							}
+						]
+					})
+				)
+			);
+			const response = await proxyGetToCloud(variantPath);
+			const data = await response.json();
+			expect(data.sizes[0].spool_refill).toBe(true);
+			expect(data.sizes[0].container_material).toBe('refill');
+			expect(data.sizes[0].purchase_links[0].spool_refill).toBeUndefined();
+		});
+
+		// #929: multi-colour variants were saved back as their first colour.
+		it('folds color_hexes back into color_hex', async () => {
+			fetchMock.mockImplementationOnce(() =>
+				Promise.resolve(
+					jsonResponse({
+						id: 'uuid-variant-golden-red',
+						slug: 'golden_red',
+						color_hex: '#F6C500',
+						color_hexes: ['#F6C500', '#E03F26'],
+						sizes: []
+					})
+				)
+			);
+			const response = await proxyGetToCloud(variantPath);
+			const data = await response.json();
+			expect(data.color_hex).toEqual(['#F6C500', '#E03F26']);
+			expect(data.color_hexes).toBeUndefined();
+		});
+
+		it('folds color_hexes back into color_hex in the variants list', async () => {
+			fetchMock.mockImplementationOnce(() =>
+				Promise.resolve(
+					jsonResponse({
+						variants: [
+							{ id: 'uuid-a', slug: 'golden_red', color_hex: '#F6C500', color_hexes: ['#F6C500', '#E03F26'] },
+							{ id: 'uuid-b', slug: 'gold', color_hex: '#F6C500' }
+						]
+					})
+				)
+			);
+			const response = await proxyGetToCloud('/api/brands/acme/materials/pla/filaments/basic/variants');
+			const data = await response.json();
+			expect(data[0]).toEqual({ id: 'golden_red', slug: 'golden_red', color_hex: ['#F6C500', '#E03F26'] });
+			expect(data[1]).toEqual({ id: 'gold', slug: 'gold', color_hex: '#F6C500' });
+		});
 	});
 
 	describe('Error handling', () => {

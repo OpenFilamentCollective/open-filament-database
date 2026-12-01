@@ -516,7 +516,7 @@ def gate(touch: Touch, model: dict | None, override: str | None = None) -> dict:
         noun = "problem" if len(failures) == 1 else "problems"
         return {
             "state": "failure",
-            "description": f"{len(failures)} {noun}; see the AI review comment",
+            "description": f"{len(failures)} {noun}; see Details",
             "failures": failures,
         }
     return {

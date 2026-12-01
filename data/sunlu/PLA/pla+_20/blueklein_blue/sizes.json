@@ -1,39 +1,69 @@
 [
   {
     "uuid": "a07265e1-2767-413c-bace-bbd78d373288",
+    "moved_from": [
+      "54f7d7c2-fee8-47e8-94d2-cd586db4ea2f"
+    ],
     "filament_weight": 250,
-    "diameter": 1.75
+    "diameter": 1.75,
+    "discontinued": false
   },
   {
     "uuid": "99ecdbab-c006-4d27-89e2-9da257950549",
+    "moved_from": [
+      "75da7452-6b7f-4da2-9afd-2a5f9f1e12a8"
+    ],
     "filament_weight": 500,
-    "diameter": 1.75
+    "diameter": 1.75,
+    "discontinued": false
   },
   {
     "uuid": "dd048c36-edb1-47aa-8442-c0d8d459ed52",
+    "moved_from": [
+      "f502472f-e96e-400f-8e32-408cbd85925d"
+    ],
     "filament_weight": 1000,
     "diameter": 1.75,
+    "empty_spool_weight": 220,
+    "gtin": "6933582314774",
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "sunlu",
-        "url": "https://store.sunlu.com/products/moq-6kg-pla-2-0-upgraded-pla-pla-plus-3d-printer-filament-1kg"
+        "url": "https://store.sunlu.com/products/moq-6kg-pla-2-0-upgraded-pla-pla-plus-3d-printer-filament-1kg?variant=49302308290842"
+      },
+      {
+        "store_id": "amazon",
+        "url": "https://www.amazon.com/SUNLU-PLA-Filament-1-75mm-Dimensional/dp/B0F6CG73WK"
       }
     ]
   },
   {
     "uuid": "4ff7f815-4627-4a9e-af33-bb306a445e6e",
+    "moved_from": [
+      "f6b241e2-069a-45f5-82c6-d7ae53cf05e0"
+    ],
     "filament_weight": 2000,
-    "diameter": 1.75
+    "diameter": 1.75,
+    "discontinued": false
   },
   {
     "uuid": "e84d4581-0db0-48ee-9e08-5b76f202c555",
+    "moved_from": [
+      "7dcc28a2-7c65-4f77-8785-b52ccf81ba8d"
+    ],
     "filament_weight": 3000,
-    "diameter": 1.75
+    "diameter": 1.75,
+    "discontinued": false
   },
   {
     "uuid": "3f8353ee-5b19-40ce-899f-91c302b36c35",
+    "moved_from": [
+      "47f082c8-61ca-4960-9d5a-51a74c8ce390"
+    ],
     "filament_weight": 5000,
     "diameter": 1.75,
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "sunlu",
@@ -43,32 +73,56 @@
   },
   {
     "uuid": "6ca81fe0-e376-41bf-9e2a-a3a38075665c",
+    "moved_from": [
+      "e23a9c36-7535-4dff-aa74-c320bd417d0f"
+    ],
     "filament_weight": 250,
-    "diameter": 2.85
+    "diameter": 2.85,
+    "discontinued": false
   },
   {
     "uuid": "775553e4-8e48-4d63-abc6-997502bc0df1",
+    "moved_from": [
+      "8a6810c5-edb5-4c9d-a0a7-a826d969a4ec"
+    ],
     "filament_weight": 500,
-    "diameter": 2.85
+    "diameter": 2.85,
+    "discontinued": false
   },
   {
     "uuid": "68e6dd37-5c8d-4d14-9f57-27eb0696c529",
+    "moved_from": [
+      "692c13f3-ab46-404d-89e9-d9d4b1ebb43b"
+    ],
     "filament_weight": 1000,
-    "diameter": 2.85
+    "diameter": 2.85,
+    "discontinued": false
   },
   {
     "uuid": "5b8a8adb-420c-4aa4-96c3-0834a3445994",
+    "moved_from": [
+      "6f263d9b-2fe8-43e4-9423-56fc67153cb3"
+    ],
     "filament_weight": 2000,
-    "diameter": 2.85
+    "diameter": 2.85,
+    "discontinued": false
   },
   {
     "uuid": "4c92e99a-b435-47bf-93d8-0892177cab74",
+    "moved_from": [
+      "d81d02c1-0f02-4b62-a5be-a9e47c247591"
+    ],
     "filament_weight": 3000,
-    "diameter": 2.85
+    "diameter": 2.85,
+    "discontinued": false
   },
   {
     "uuid": "417258b6-6171-45f5-ac50-6f60e962934a",
+    "moved_from": [
+      "73041d9b-2046-42d2-8200-b0a4619ab465"
+    ],
     "filament_weight": 5000,
-    "diameter": 2.85
+    "diameter": 2.85,
+    "discontinued": false
   }
 ]

@@ -5,7 +5,8 @@ import {
 	isValidColorHex,
 	packColorHex,
 	colorSwatchStyle,
-	formatColorHex
+	formatColorHex,
+	foldCloudColorHexes
 } from '../colorHex';
 
 describe('colorHexList', () => {
@@ -105,5 +106,42 @@ describe('formatColorHex', () => {
 
 	it('leaves a single colour untouched', () => {
 		expect(formatColorHex('#FF5733')).toBe('#FF5733');
+	});
+});
+
+describe('foldCloudColorHexes', () => {
+	// The cloud dataset serves `color_hex` as the first colour and the full list as
+	// `color_hexes`; editing from that shape collapsed arrays to one colour (#929).
+	it('restores the full colour list into color_hex', () => {
+		const folded = foldCloudColorHexes({
+			name: 'Golden-Red',
+			color_hex: '#F6C500',
+			color_hexes: ['#F6C500', '#E03F26']
+		});
+		expect(folded).toEqual({ name: 'Golden-Red', color_hex: ['#F6C500', '#E03F26'] });
+	});
+
+	it('leaves a single-colour variant alone', () => {
+		expect(foldCloudColorHexes({ name: 'Red', color_hex: '#FF0000' })).toEqual({
+			name: 'Red',
+			color_hex: '#FF0000'
+		});
+	});
+
+	it('drops a color_hexes list too short to be multi-colour', () => {
+		expect(foldCloudColorHexes({ color_hex: '#FF0000', color_hexes: ['#FF0000'] })).toEqual({
+			color_hex: '#FF0000'
+		});
+	});
+
+	it('does not mutate its input', () => {
+		const variant = { color_hex: '#F6C500', color_hexes: ['#F6C500', '#E03F26'] };
+		foldCloudColorHexes(variant);
+		expect(variant).toEqual({ color_hex: '#F6C500', color_hexes: ['#F6C500', '#E03F26'] });
+	});
+
+	it('passes non-objects through', () => {
+		expect(foldCloudColorHexes(null)).toBeNull();
+		expect(foldCloudColorHexes(undefined)).toBeUndefined();
 	});
 });

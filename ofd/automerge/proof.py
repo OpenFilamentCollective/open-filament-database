@@ -13,7 +13,7 @@ bar as new data. Identities (``IDENTITY``), removals and structural changes are
 ``HUMAN``: a maintainer's call.
 
 New data has a lower bar: a whole new file, or a spool row appended to an existing
-list, is ``NEW``. It has nothing to contradict, so the validators and the AI review
+list, is ``NEW``, unless it claims an old UUID through ``moved_from``. It has nothing to contradict, so the validators and the AI review
 judge it instead of a proof (see ``ofd.automerge.eligibility``).
 """
 
@@ -55,7 +55,7 @@ RULES: dict[str, dict[str, str]] = {
 SHEETS = {"data_sheet_url", "safety_sheet_url"}
 
 # What other data, slicers and uuid continuity point at: never changed unseen.
-IDENTITY = {"id", "uuid", "slicer_ids"}
+IDENTITY = {"id", "uuid", "slicer_ids", "moved_from"}
 
 # Brand-domain pages written by users, not the brand.
 UGC_SUBDOMAIN = re.compile(r"^(?:forum|forums|community|wiki|reviews?|answers|support-community)\.")
@@ -186,6 +186,13 @@ def is_new_entry(leaf: Leaf) -> bool:
 
 
 def classify(leaf: Leaf) -> str:
+    # `moved_from` makes uuid-index.json send an old UUID (NFC tags, integrations) to
+    # this entity. Only `ofd uuid check`'s format and collision rules check it, and the
+    # AI review is told to leave it alone, so whether the claim is true is a human call,
+    # in a new file as much as an existing one. A real move or merge has a deletion
+    # that needs a maintainer anyway.
+    if leaf.op == "add" and isinstance(leaf.after, dict) and leaf.after.get("moved_from"):
+        return HUMAN
     if is_new_entry(leaf):
         return NEW
     if leaf.file_status != "M" or leaf.op not in ("add", "modify"):

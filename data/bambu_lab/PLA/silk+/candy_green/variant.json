@@ -5,5 +5,8 @@
   ],
   "id": "candy_green",
   "name": "Candy Green",
-  "color_hex": "#018814"
+  "color_hex": "#018814",
+  "traits": {
+    "silk": true
+  }
 }

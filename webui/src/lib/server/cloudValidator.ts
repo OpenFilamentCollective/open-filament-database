@@ -441,7 +441,7 @@ function validateSizesData(
 	if (!Array.isArray(sizesData)) return errors;
 
 	// A row that says nothing an earlier row doesn't renders as the same size listed
-	// twice (#453). Spool identity is (filament_weight, diameter) — see size_dedupe_key.
+	// twice (#453). Which rows can be the same spool: spoolsCompatible in utils/spoolPairing.ts.
 	for (const { index, duplicateOf } of findRedundantSizes(
 		sizesData as Array<Record<string, unknown>>
 	)) {
