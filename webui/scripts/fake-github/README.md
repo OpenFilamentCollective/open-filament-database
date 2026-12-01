@@ -42,11 +42,25 @@ Inject failures with `POST /__control/mail/fail {"status":500,"count":1,"delayMs
 
 ## Acting as a maintainer
 Open http://localhost:4010/ : PR list, PR pages with comment / inline comment / review /
-request changes / dismiss / resolve / mark outdated / inject an AI review run / close / reopen /
-merge (as any user), "commit directly to main", and the Outbox.
+request changes / dismiss / resolve / mark outdated / commit suggestion / inject an AI review
+run / close / reopen / merge (as any user), "commit directly to main", and the Outbox.
 Everything is also available as JSON under `POST /__control/...` (see `server.js`), e.g.
 
 ```bash
 curl -XPOST -H content-type:application/json localhost:4010/__control/pr/1000/close -d '{"as":"maint","comment":"Rejected: duplicate of #800"}'
 curl -XPOST localhost:4010/__control/reset
+```
+
+`POST /__control/pr/<n>/commit-suggestion` is GitHub's "Commit suggestion": the ```` ```suggestion ````
+block of an inline comment replaces the line its thread is on, committed to the PR's head branch
+as `as` (an empty block deletes the line). Name the comment with `"comment": <id>`, or a thread
+with `"thread": <id>` for its first comment; `"resolve": true` resolves the thread too. The
+thread then reads as outdated, and the editor shows the item as applied by the reviewer.
+
+```bash
+# the inline comment's response carries the thread's "id"
+curl -XPOST -H content-type:application/json localhost:4010/__control/pr/1000/inline \
+  -d '{"as":"maint","path":"data/acme/PLA/basic/red/variant.json","line":3,"body":"Typo.\n\n```suggestion\n  \"name\": \"Red\",\n```"}'
+curl -XPOST -H content-type:application/json localhost:4010/__control/pr/1000/commit-suggestion \
+  -d '{"as":"maint","thread":<thread id>,"resolve":true}'
 ```

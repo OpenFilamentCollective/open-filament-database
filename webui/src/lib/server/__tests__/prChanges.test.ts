@@ -312,6 +312,38 @@ describe('loadPrChanges', () => {
 	});
 });
 
+describe('loadPrChanges: a reviewer committed a suggestion', () => {
+	it('loads the head with the committed change, not the contributor’s last push', async () => {
+		const V = 'data/insignia/PLA/glitter_pla/night_saphire';
+		const variant = (name: string) => j({ id: 'night_saphire', name, color_hex: '#1B2A4A' });
+		const sizes = j([{ filament_weight: 1000, diameter: 1.75 }]);
+		gh.trees.base = {};
+		gh.trees.main = {};
+		// The contributor's push, then "Commit suggestion" on GitHub on top of it.
+		gh.trees.pushed = {
+			[`${V}/variant.json`]: variant('Night Saphire'),
+			[`${V}/sizes.json`]: sizes
+		};
+		gh.trees.suggested = {
+			[`${V}/variant.json`]: variant('Night Sapphire'),
+			[`${V}/sizes.json`]: sizes
+		};
+		gh.files = [
+			{ filename: `${V}/variant.json`, status: 'added' },
+			{ filename: `${V}/sizes.json`, status: 'added' }
+		];
+
+		const result = await loadPrChanges('token', 827, { ...PR, head_sha: 'suggested' });
+
+		expect(result!.headSha).toBe('suggested');
+		expect(result!.changes).toHaveLength(1);
+		expect(result!.changes[0]).toMatchObject({
+			operation: 'create',
+			data: { name: 'Night Sapphire' }
+		});
+	});
+});
+
 describe('loadPrChanges: legacy size fields', () => {
 	it('does not report the spool_refill migration as a change the PR made', async () => {
 		const F = 'data/acme/PLA/basic';

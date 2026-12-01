@@ -6,6 +6,9 @@
 	 *
 	 * On the /submissions/[pr] page (a reply context, replyContext.ts) it also shows the
 	 * contributor's replies to the item and lets them reply.
+	 *
+	 * A suggestion a reviewer already committed (`item.applied`) is shown for information: no
+	 * warning colours and nothing to mark done.
 	 */
 	import { authorLabel, type FeedbackItem } from '$lib/types/feedback';
 	import { linkRuns as runs } from '$lib/utils/linkRuns';
@@ -40,6 +43,8 @@
 	}: Props = $props();
 
 	let addressed = $derived(changed || markedDone);
+	/** Nothing left to do here: dealt with, or a change the reviewer made. */
+	let quiet = $derived(addressed || !!item.applied);
 	/** An addressed item folds to one line unless the contributor opens it again. */
 	let expanded = $state(false);
 	let collapsed = $derived(addressed && !expanded);
@@ -54,9 +59,7 @@
 </script>
 
 <article
-	class="text-sm {compact
-		? 'border-t border-warning-border p-2.5'
-		: 'rounded-md border p-3'} {addressed
+	class="text-sm {compact ? 'border-t border-warning-border p-2.5' : 'rounded-md border p-3'} {quiet
 		? 'border-border bg-background/60 opacity-75'
 		: 'border-warning-border bg-warning-surface text-warning-foreground'}"
 >
@@ -65,9 +68,7 @@
 			? ''
 			: 'mb-1.5'} flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
 	>
-		<span class="font-medium {addressed ? 'text-foreground' : 'text-warning-foreground'}"
-			>{who}</span
-		>
+		<span class="font-medium {quiet ? 'text-foreground' : 'text-warning-foreground'}">{who}</span>
 		{#if item.source === 'ai'}
 			<span class="rounded bg-muted px-1.5 py-0.5">unverified</span>
 		{/if}
@@ -86,10 +87,18 @@
 				></span
 			>
 		{/if}
-		{#if item.outdated}
+		{#if item.applied}
+			<span
+				class="rounded bg-green-500/15 px-1.5 py-0.5 text-green-700 dark:text-green-300"
+				title="A reviewer committed this change to your submission. It is already in your changes."
+				>✓ applied by reviewer</span
+			>
+		{:else if item.outdated}
 			<span title="The line this was written about has changed since.">· outdated</span>
 		{/if}
-		{#if changed}
+		{#if item.applied}
+			<!-- Nothing to do: the badge above says it is done. -->
+		{:else if changed}
 			<span class="rounded bg-green-500/15 px-1.5 py-0.5 text-green-700 dark:text-green-300"
 				>✓ fixed</span
 			>
@@ -104,7 +113,7 @@
 				>✓ marked done</span
 			>
 		{/if}
-		{#if onToggleDone && !changed}
+		{#if onToggleDone && !changed && !item.applied}
 			<button
 				type="button"
 				class="cursor-pointer text-primary hover:underline"

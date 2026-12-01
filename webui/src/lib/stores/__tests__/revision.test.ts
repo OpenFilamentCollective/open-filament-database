@@ -267,6 +267,18 @@ describe('progress across loads', () => {
 		expect(isAddressed(revision, newer, pendingData(VARIANT))).toBe(false);
 	});
 
+	it('counts a suggestion a reviewer applied as done, but not as handled earlier', async () => {
+		const applied = { ...typo, applied: true, body: 'Changed by the reviewer:\n  "name": "x",' };
+		mockFetchOnce(200, response({ feedback: [applied, general] }));
+		await revisionStore.load(827);
+
+		const revision = get(revisionStore)!;
+		expect(revision.done).toEqual(['t1']);
+		expect(revision.handledEarlier).toEqual([]);
+		expect(isAddressed(revision, applied, pendingData(VARIANT))).toBe(true);
+		expect(isAddressed(revision, general, null)).toBe(false);
+	});
+
 	it('remembers what was dealt with when the fixes were sent, for the next load', async () => {
 		mockFetchOnce(200, response());
 		await revisionStore.load(827);

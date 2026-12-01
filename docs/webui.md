@@ -207,17 +207,23 @@ Maintainers review web-editor PRs on GitHub as usual. The editor turns that revi
 
 - Every human comment on the PR: conversation comments, review bodies and inline review comments.
 - The inline findings of the **latest** AI review run. Earlier runs and the AI summary comment don't count.
-- Never: a comment starting with **"Note"** (any case, e.g. "Note to self:"), anything in a **resolved** thread, the PR author's own comments, slash commands, dismissed reviews, other bots.
+- Never: a comment starting with **"Note"** (any case, e.g. "Note to self:"), anything in a **resolved** thread (except an applied suggestion, below), the PR author's own comments, slash commands, dismissed reviews, other bots.
 - To drop a single item, resolve its thread on GitHub. A "Note" reply hides only itself, not the comment it replies to.
 
 Inline comments are mapped to the entity and field they are about (e.g. *Night Saphire › name*), so the editor can show them on the right page.
+
+**Applied suggestions**: a maintainer can fix something themselves with a ```` ```suggestion ```` block and GitHub's **Commit suggestion**. The commit lands on the PR branch, so the contributor's change set loads back with it.
+- The item is marked *applied* when its suggested lines are in the file at the PR head, and more often than in the file the comment was written on. Whitespace and a trailing comma are ignored. Only outdated threads are checked, because committing a suggestion outdates its thread. Each file is read once at the head.
+- An applied item reads "Changed by the reviewer:" instead of "Suggested change:". It shows a **✓ applied by reviewer** badge instead of "outdated", and has nothing to mark done.
+- It stays listed even when its thread is resolved, so the contributor sees what was changed for them. It is information, not a to-do: it doesn't keep an open PR in *Feedback to address*, and it counts as done in the editor.
+- A suggestion that only deletes lines (an empty block) leaves nothing to look for. It is never marked applied, and it follows the normal rules.
 
 **Closing a PR** (web-editor PRs only, i.e. branches `ofd-anon-*` and `ofd-changes-*`):
 
 | How it was closed | Outcome | What happens |
 |---|---|---|
 | By a maintainer, after a comment starting with **"Reject"** (e.g. "Rejected: duplicate of #800") | `rejected` | A plain close. Bot-PR contributors get an email with the rest of that comment as the reason. |
-| By a maintainer, with at least one feedback item and no "Reject" comment | `returned` | The feedback goes back to the contributor: by email for bot PRs, by an @mention in a "Returned for changes" comment for fork PRs. The comment also says whether a bot-PR contributor could be reached. |
+| By a maintainer, with at least one feedback item and no "Reject" comment | `returned` | The feedback goes back to the contributor: by email for bot PRs, by an @mention in a "Returned for changes" comment for fork PRs. The comment also says whether a bot-PR contributor could be reached. Applied suggestions count as feedback here. The comment's item count covers only what is left to fix, and the email lists applied items apart, under "Already changed for you". |
 | By the PR author, by a bot, or with no feedback | `closed` | A plain close, as before. |
 
 **Fixing it** (`/submissions/[pr]`, linked from the email, the PR comment, the Changes menu and the AI review footer):
@@ -816,7 +822,7 @@ All configuration is via environment variables.  See `.env.example` for the full
 | `WEBHOOK_URL_CHANGES_REQUESTED` | No | URL called when changes are requested or a PR is returned for changes |
 | `WEBHOOK_SECRET` | No | HMAC-SHA256 secret for signing outgoing webhook payloads |
 | `GITHUB_WEBHOOK_SECRET` | When bot enabled | Secret for validating incoming GitHub webhook signatures |
-| `OFD_CLOSE_SETTLE_MS` | No | Delay before classifying a close (default `5000`) |
+| `OFD_CLOSE_SETTLE_MS` | No | Delay before classifying a close, in ms (default `3000`) |
 
 ### Review feedback
 

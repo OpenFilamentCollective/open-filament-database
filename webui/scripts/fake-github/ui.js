@@ -99,7 +99,7 @@ export function renderPr({ pr, raw, files, gql, threads, GH_USERS }) {
 			const raw = threads[i];
 			return `<div class="thread ${t.isResolved ? 'resolved' : ''}"><div><b>${esc(t.path)}</b>:${t.line ?? (t.originalLine ? `(was ${t.originalLine})` : 'file')} ${t.isOutdated ? '<span class="pill bot">outdated</span>' : ''} ${t.isResolved ? '<span class="pill merged">resolved</span>' : ''} <span class="muted">thread ${raw.id}</span>
 <button onclick="ctl('/thread/${raw.id}/resolve',{resolved:${!t.isResolved}})">${t.isResolved ? 'unresolve' : 'resolve'}</button>
-<button onclick="ctl('/thread/${raw.id}/outdated',{outdated:${!raw.forcedOutdated}})">${raw.forcedOutdated ? 'un-outdate' : 'mark outdated'}</button></div>
+<button onclick="ctl('/thread/${raw.id}/outdated',{outdated:${!raw.forcedOutdated}})">${raw.forcedOutdated ? 'un-outdate' : 'mark outdated'}</button>${!t.isOutdated && t.comments.nodes.some((c) => c.body.includes('```suggestion')) ? ` <button onclick="ctl('/pr/${n}/commit-suggestion',{thread:${raw.id}})">commit suggestion</button>` : ''}</div>
 ${t.comments.nodes.map((c) => commentHtml(c, c.pullRequestReview ? ` · review ${c.pullRequestReview.databaseId}` : '')).join('')}
 <div class="row"><input id="rp${raw.id}" size="70" placeholder="Reply…"><button onclick="ctl('/pr/${n}/reply',{thread:${raw.id},body:val('rp${raw.id}')})">Reply as <b class="as"></b></button></div></div>`;
 		})

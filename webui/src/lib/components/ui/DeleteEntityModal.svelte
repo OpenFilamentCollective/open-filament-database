@@ -199,8 +199,15 @@
 					</p>
 					{#if cascadeWarning}
 						<p class="text-xs text-amber-600 dark:text-amber-400">
-							{cascadeWarning} Only this {typeName}'s own UUID is redirected — its descendants'
-							UUIDs are not.
+							{cascadeWarning} Their UUIDs, spools included, are redirected too: each to the entry with
+							the same id under the replacement (a spool to the one with the same weight and diameter).
+							One with no match goes to the nearest entry above it that has one, at worst the replacement
+							itself.
+						</p>
+					{:else if isVariant}
+						<p class="text-xs text-muted-foreground">
+							Its spools' UUIDs go to the replacement's spool with the same weight and diameter, or
+							to the replacement itself when it has none.
 						</p>
 					{/if}
 				</div>

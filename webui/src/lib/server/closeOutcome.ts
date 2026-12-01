@@ -5,7 +5,8 @@
  * - **rejected**: they wrote a comment starting with "Reject" (any case), e.g. "Rejected:
  *   duplicate of #800". The rest of that comment is the reason.
  * - **returned**: no such comment, and there is feedback (feedback.ts). The contributor is
- *   sent the feedback and a link to fix it in the editor and resubmit.
+ *   sent the feedback and a link to fix it in the editor and resubmit. A suggestion a reviewer
+ *   already committed counts as feedback here, but is reported as done rather than to fix.
  * - **closed**: anything else, e.g. the author or a bot closed it, or there was nothing to fix.
  */
 import { env as privateEnv } from '$env/dynamic/private';
@@ -52,28 +53,37 @@ export function classifyClose(opts: {
 	return { outcome: 'closed' };
 }
 
-/** The sticky PR comment for a returned PR. */
+/**
+ * The sticky PR comment for a returned PR. `itemCount` is what is left to fix; `appliedCount`
+ * the suggestions a reviewer already committed, which are mentioned but not counted.
+ */
 export function returnedComment(opts: {
 	kind: 'bot' | 'fork';
 	author: string;
 	itemCount: number;
+	appliedCount?: number;
 	prNumber: number;
 	emailed: boolean;
 }): string {
 	const items = `${opts.itemCount} item${opts.itemCount === 1 ? '' : 's'} of feedback`;
+	const applied = opts.appliedCount
+		? ` ${opts.appliedCount} suggested change${opts.appliedCount === 1 ? ' was' : 's were'} already applied by a reviewer.`
+		: '';
 	const link = webuiUrl()
 		? `[Fix it in the web editor](${submissionUrl(opts.prNumber)})`
 		: 'Fix it in the web editor';
 	const lines = [FEEDBACK_MARKER, '### Returned for changes', ''];
 	if (opts.kind === 'fork') {
+		const there =
+			opts.itemCount > 0 ? ` There ${opts.itemCount === 1 ? 'is' : 'are'} ${items} above.` : '';
 		lines.push(
-			`@${opts.author}, this pull request was closed so you can rework it. There ${opts.itemCount === 1 ? 'is' : 'are'} ${items} above.`,
+			`@${opts.author}, this pull request was closed so you can rework it.${there}${applied}`,
 			'',
 			`${link}: your changes load back into the editor with the feedback next to them, and submitting opens a new pull request linked to this one.`
 		);
 	} else {
 		lines.push(
-			`This submission was returned to its contributor with ${items}.`,
+			`This submission was returned to its contributor${opts.itemCount > 0 ? ` with ${items}` : ''}.${applied}`,
 			opts.emailed
 				? 'They were notified by email.'
 				: 'No email is on file for it, so the contributor could not be notified. They will see it if they open the editor again.',
@@ -146,7 +156,8 @@ export async function handleWebEditorClose(
 				returnedComment({
 					kind: kind as 'bot' | 'fork',
 					author: pr.author,
-					itemCount: items.length,
+					itemCount: items.filter((item) => !item.applied).length,
+					appliedCount: items.filter((item) => item.applied).length,
 					prNumber: pr.number,
 					emailed: kind === 'bot' && !!email
 				})

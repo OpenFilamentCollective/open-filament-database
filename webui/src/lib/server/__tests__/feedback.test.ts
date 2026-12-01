@@ -2,8 +2,30 @@
  * The feedback rules (feedback.ts), on fixtures modelled on #820 (a fork PR with two AI
  * review runs) and #827 (a bot PR with resolved threads).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+/** GitHub for `getPrFeedback`: the PR's GraphQL shape, and files by `<ref>:<path>`. */
+const gh = vi.hoisted(() => ({
+	raw: null as unknown,
+	files: {} as Record<string, string>,
+	reads: [] as string[]
+}));
+vi.mock('$lib/server/github', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/github')>()),
+	githubGraphQL: vi.fn(async () => ({ repository: { pullRequest: gh.raw } })),
+	getFileTextAtRef: vi.fn(
+		async (_t: string, _o: string, _r: string, path: string, ref: string) => {
+			gh.reads.push(`${ref}:${path}`);
+			return gh.files[`${ref}:${path}`] ?? null;
+		}
+	)
+}));
+
 import {
+	getPrFeedback,
+	invalidateFeedback,
+	suggestionApplied,
+	suggestionBlocks,
 	selectFeedback,
 	isNote,
 	rejectReason,
@@ -163,6 +185,63 @@ describe('rule helpers', () => {
 		expect(cleanBody('Use the TDS (AI opinion aside, the shop is wrong).')).toBe(
 			'Use the TDS (AI opinion aside, the shop is wrong).'
 		);
+	});
+
+	it('labels a suggestion a reviewer applied as their change', () => {
+		const body = 'Found it:\n\n```suggestion\n  "name": "Night Sapphire",\n```';
+		expect(cleanBody(body, { applied: true })).toBe(
+			'Found it:\n\nChanged by the reviewer:\n  "name": "Night Sapphire",'
+		);
+		expect(cleanBody(body, { applied: false })).toBe(cleanBody(body));
+	});
+});
+
+describe('applied suggestions', () => {
+	const j = (v: unknown) => JSON.stringify(v, null, 2) + '\n';
+	const suggest = (text: string) => `Typo.\n\n\`\`\`suggestion\n${text}\n\`\`\``;
+	const original = j({ id: 'night_saphire', name: 'Night Saphire', color_hex: '#112233' });
+	const fixed = j({ id: 'night_saphire', name: 'Night Sapphire', color_hex: '#112233' });
+
+	it('reads the suggestion blocks of a comment', () => {
+		expect(suggestionBlocks(suggest('  "name": "Night Sapphire",'))).toEqual([
+			'  "name": "Night Sapphire",'
+		]);
+		expect(suggestionBlocks('```suggestion\r\n  "a": 1\r\n```')).toEqual(['  "a": 1']);
+		expect(suggestionBlocks('No suggestion here.')).toEqual([]);
+	});
+
+	it('sees a suggestion whose lines are in the head', () => {
+		const body = suggest('  "name": "Night Sapphire",');
+		expect(suggestionApplied(body, fixed, original)).toBe(true);
+		expect(suggestionApplied(body, original, original)).toBe(false);
+	});
+
+	it('ignores whitespace and a trailing comma', () => {
+		const restyled = '{"id":"night_saphire",\n"color_hex":"#112233",\n\t"name" :  "Night Sapphire"\n}\n';
+		expect(suggestionApplied(suggest('    "name": "Night Sapphire",'), restyled, original)).toBe(true);
+	});
+
+	it('matches a multi-line suggestion as a block', () => {
+		const body = suggest('  "name": "Night Sapphire",\n  "color_hex": "#112233"');
+		expect(suggestionApplied(body, fixed, original)).toBe(true);
+		const apart = j({ name: 'Night Sapphire', id: 'night_saphire', color_hex: '#112233' });
+		expect(suggestionApplied(body, apart, original)).toBe(false);
+	});
+
+	it("doesn't count a line that was in the file already", () => {
+		const sizes = (second: number) =>
+			j([
+				{ filament_weight: 1000, diameter: 1.75 },
+				{ filament_weight: 500, diameter: second }
+			]);
+		const body = suggest('    "diameter": 1.75');
+		expect(suggestionApplied(body, sizes(2.85), sizes(2.85))).toBe(false);
+		expect(suggestionApplied(body, sizes(1.75), sizes(2.85))).toBe(true);
+	});
+
+	it('never treats a removal as applied', () => {
+		expect(suggestionApplied('```suggestion\n```', original, fixed)).toBe(false);
+		expect(suggestionApplied('Just a comment.', fixed, original)).toBe(false);
 	});
 });
 
@@ -443,6 +522,114 @@ describe('selectFeedback', () => {
 		);
 		expect(result.items[0]).toMatchObject({ outdated: true, location: { line: 5 } });
 		expect(result.truncated).toBe(true);
+	});
+});
+
+describe('selectFeedback: applied suggestions', () => {
+	const suggestion = '```suggestion\n  "name": "Night Sapphire",\n```';
+
+	it('keeps an applied suggestion from a resolved thread, and nothing else of it', () => {
+		const applied = threadComment(human('maintainer'), `Typo.\n\n${suggestion}`, 1);
+		const reply = threadComment(human('maintainer2'), 'Agreed.', 2, applied.databaseId);
+		const open = threadComment(human('maintainer'), `Also here.\n\n${suggestion}`, 3);
+		const raw = pr({
+			author: human('contributor'),
+			headRefName: 'ofd-changes-1',
+			reviewThreads: {
+				totalCount: 2,
+				nodes: [
+					thread(VARIANT, 3, [applied, reply], { isResolved: true, isOutdated: true }),
+					thread(VARIANT, 9, [open])
+				]
+			}
+		});
+
+		const result = selectFeedback(raw, new Set([applied.databaseId]));
+		expect(result.items.map((i) => [i.id, i.applied, i.body])).toEqual([
+			[
+				`t${applied.databaseId}`,
+				true,
+				'Typo.\n\nChanged by the reviewer:\n  "name": "Night Sapphire",'
+			],
+			[`t${open.databaseId}`, undefined, 'Also here.\n\nSuggested change:\n  "name": "Night Sapphire",']
+		]);
+		// Without it the resolved thread drops out as before.
+		expect(selectFeedback(raw).items.map((i) => i.id)).toEqual([`t${open.databaseId}`]);
+	});
+
+	it('still applies the rules: a note stays hidden, applied or not', () => {
+		const note = threadComment(human('maintainer'), `Note: fixed it.\n\n${suggestion}`, 1);
+		const result = selectFeedback(
+			pr({
+				author: human('contributor'),
+				headRefName: 'ofd-changes-1',
+				reviewThreads: { totalCount: 1, nodes: [thread(VARIANT, 3, [note], { isResolved: true })] }
+			}),
+			new Set([note.databaseId])
+		);
+		expect(result.items).toEqual([]);
+	});
+});
+
+describe('getPrFeedback: applied suggestions', () => {
+	const j = (v: unknown) => JSON.stringify(v, null, 2) + '\n';
+	const NIGHT = 'data/insignia/PLA/glitter_pla/night_saphire/variant.json';
+
+	beforeEach(() => {
+		gh.files = {};
+		gh.reads = [];
+	});
+
+	it('marks a committed suggestion applied, keeps it once resolved, and reads each file once', async () => {
+		gh.files[`orig:${NIGHT}`] = j({ id: 'night_saphire', name: 'Night Saphire', color_hex: '#112233' });
+		gh.files[`head:${NIGHT}`] = j({ id: 'night_saphire', name: 'Night Sapphire', color_hex: '#112233' });
+
+		const committed = threadComment(
+			human('maintainer'),
+			'Typo.\n\n```suggestion\n  "name": "Night Sapphire",\n```',
+			1,
+			null,
+			'2026-11-01T10:00:00Z'
+		);
+		const pending = threadComment(
+			human('maintainer'),
+			'Wrong hex.\n\n```suggestion\n  "color_hex": "#445566"\n```',
+			2,
+			null,
+			'2026-11-01T11:00:00Z'
+		);
+		gh.raw = pr({
+			number: 4242,
+			author: { login: 'ofd-anon-pr-bot', __typename: 'Bot' },
+			headRefName: 'ofd-anon-x',
+			headRepository: { name: 'test-repo', owner: { login: 'TestOwner' } },
+			reviewThreads: {
+				totalCount: 2,
+				nodes: [
+					// Committing a suggestion outdates its thread; this one was resolved too.
+					thread(NIGHT, 3, [committed], {
+						isResolved: true,
+						isOutdated: true,
+						line: null,
+						originalLine: 3
+					}),
+					thread(NIGHT, 4, [pending], { isOutdated: true, line: null, originalLine: 4 })
+				]
+			}
+		});
+		invalidateFeedback(4242);
+
+		const feedback = await getPrFeedback(4242, 'token');
+
+		expect(feedback!.items.map((i) => [i.id, i.applied, i.outdated])).toEqual([
+			[`t${committed.databaseId}`, true, true],
+			[`t${pending.databaseId}`, undefined, true]
+		]);
+		expect(feedback!.items[0].body).toBe('Typo.\n\nChanged by the reviewer:\n  "name": "Night Sapphire",');
+		expect(feedback!.items[0].location).toMatchObject({ pointer: '/name', label: 'name' });
+		expect(feedback!.items[1].body).toBe('Wrong hex.\n\nSuggested change:\n  "color_hex": "#445566"');
+		// One read per (commit, path), shared with locating the items.
+		expect(gh.reads.sort()).toEqual([`head:${NIGHT}`, `orig:${NIGHT}`]);
 	});
 });
 

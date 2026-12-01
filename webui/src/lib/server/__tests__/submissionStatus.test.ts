@@ -11,7 +11,12 @@ const open = { merged: false, state: 'open' } as any;
 let nextId = 1;
 const item = (
 	createdAt: string,
-	extra: Partial<{ id: string; kind: 'comment' | 'review' | 'inline'; thread: string }> = {}
+	extra: Partial<{
+		id: string;
+		kind: 'comment' | 'review' | 'inline';
+		thread: string;
+		applied: boolean;
+	}> = {}
 ) => ({ id: `c${nextId++}`, kind: 'comment' as const, createdAt, ...extra });
 const reply = (
 	createdAt: string,
@@ -22,6 +27,14 @@ describe('submissionStatus', () => {
 	it('an open PR with feedback needs the contributor', () => {
 		expect(submissionStatus(open, undefined, [item('2026-11-01T00:00:00Z')])).toBe('feedback');
 		expect(submissionStatus(open, undefined, [])).toBe('open');
+	});
+
+	it('a suggestion a reviewer already applied leaves the contributor nothing to do', () => {
+		const applied = item('2026-11-01T00:00:00Z', { kind: 'inline', applied: true });
+		expect(submissionStatus(open, undefined, [applied])).toBe('open');
+		expect(submissionStatus(open, undefined, [applied, item('2026-11-01T00:00:00Z')])).toBe(
+			'feedback'
+		);
 	});
 
 	it('is back with the reviewer once fixes were sent after all the feedback', () => {

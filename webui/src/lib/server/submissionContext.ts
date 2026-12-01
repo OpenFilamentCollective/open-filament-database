@@ -77,7 +77,7 @@ export async function loadSubmissionContext(
 export function submissionStatus(
 	pr: PullRequestDetails,
 	outcome: PrOutcome | undefined,
-	items: Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread'>[],
+	items: Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread' | 'applied'>[],
 	revisedAt: string | null = null,
 	replies: ContributorReply[] = []
 ): SubmissionStatus {

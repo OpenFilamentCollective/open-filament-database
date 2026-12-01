@@ -74,6 +74,29 @@ describe('returnedEmail', () => {
 		expect(email.text).toContain('2 things to fix');
 	});
 
+	it('lists suggestions a reviewer applied apart, as already changed', () => {
+		const applied: FeedbackItem = {
+			...items[0],
+			id: 't2',
+			source: 'maintainer',
+			author: 'maintainer',
+			applied: true,
+			body: 'Changed by the reviewer:\n  "name": "Night Sapphire",'
+		};
+		const email = returnedEmail(827, PR_URL, [items[1], applied], PAGE);
+		expect(email.text).toContain('sent it back with 1 thing to fix.');
+		expect(email.text).toMatch(
+			/Feedback:\n\n1\. General \(maintainer\):\nUse <b>the<\/b>[\s\S]*Already changed for you:\n.*\n\n1\. night saphire · name \(maintainer\):\nChanged by the reviewer:/
+		);
+		expect(email.html).toContain('<strong>Already changed for you</strong>');
+		expect(email.html).toContain('border-left: 3px solid #16a34a');
+
+		const onlyApplied = returnedEmail(827, PR_URL, [applied], PAGE);
+		expect(onlyApplied.text).toContain('and sent it back.');
+		expect(onlyApplied.text).not.toContain('Feedback:');
+		expect(onlyApplied.text).not.toContain('to fix');
+	});
+
 	it('falls back to a pull request button without a submission page', () => {
 		const email = returnedEmail(827, PR_URL, items);
 		expect(email.html).toContain(`href="${PR_URL}"`);

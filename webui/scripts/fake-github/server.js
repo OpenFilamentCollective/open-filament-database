@@ -1003,6 +1003,31 @@ ctl('POST', '/thread/:tid/outdated', (req, { tid }, a, b) => {
 	touch(needPr(t.pr));
 	return [200, t];
 });
+// GitHub's "Commit suggestion": the ```suggestion block of an inline comment replaces the line
+// its thread is on, as a commit on the PR's head branch by `as` (an empty block deletes the line).
+// Pick the comment with `comment` (review comment id) or the thread's first one with `thread`;
+// `resolve: true` also resolves the thread, as a reviewer often does next.
+ctl('POST', '/pr/:n/commit-suggestion', (req, { n }, a, b) => {
+	const pr = needPr(n);
+	if (pr.state !== 'open') throw httpError(422, 'suggestions can only be committed on an open pull request');
+	const c = b.comment
+		? S.reviewComments.find((x) => x.pr === pr.number && x.id === Number(b.comment))
+		: S.reviewComments.find((x) => x.pr === pr.number && x.thread === Number(b.thread) && !x.in_reply_to);
+	if (!c) throw httpError(404, 'review comment not found');
+	const t = S.threads.find((x) => x.id === c.thread);
+	const m = /```suggestion[^\n]*\n([\s\S]*?)```/.exec(c.body);
+	if (!m) throw httpError(422, 'that comment has no suggestion');
+	if (t.line == null) throw httpError(422, 'a file-level comment has no line to change');
+	if (threadOutdated(t)) throw httpError(422, 'this suggestion is outdated: its line has changed since');
+	const lines = fileLines(headSha(pr), t.path);
+	const replacement = m[1].replace(/\n$/, '');
+	lines.splice(t.line - 1, 1, ...(replacement === '' ? [] : replacement.split('\n')));
+	const author = GH_USERS[c.user]?.type === 'Bot' ? `${c.user}[bot]` : c.user;
+	const sha = commitFiles(pr.headRepo, pr.headRef, { [t.path]: lines.join('\n') }, `Apply suggestions from code review\n\nCo-authored-by: ${author} <${author}@users.noreply.fake.test>`, b.as || 'maint');
+	if (b.resolve === true || b.resolve === 'true') t.resolved = true;
+	touch(pr);
+	return [200, { sha, thread: t.id, comment: c.id }];
+});
 ctl('POST', '/pr/:n/ai-review', (req, { n }, a, b) => {
 	// Mirrors .github AI review: a summary issue comment + a review whose inline comments are the findings.
 	const pr = needPr(n);

@@ -31,6 +31,11 @@ export interface FeedbackItem {
 	createdAt: string;
 	/** The line the comment was on has changed since it was written. */
 	outdated: boolean;
+	/**
+	 * Inline items: a reviewer committed this comment's suggestion to the PR, so it records a
+	 * change already made ("Changed by the reviewer:"), not something left to do.
+	 */
+	applied?: boolean;
 	/** For a reply: who and what it replies to. */
 	context?: { author: string; excerpt: string };
 	location?: FeedbackLocation;

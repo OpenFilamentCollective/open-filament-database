@@ -176,7 +176,7 @@ export function feedbackListHtml(items: FeedbackItem[]): string {
 	const rows = items
 		.map(
 			(item) => `<tr>
-	<td style="padding: 12px 14px; border-left: 3px solid ${item.source === 'ai' ? '#9ca3af' : '#f59e0b'}; background-color: #f8f9fa; border-radius: 4px;">
+	<td style="padding: 12px 14px; border-left: 3px solid ${item.applied ? '#16a34a' : item.source === 'ai' ? '#9ca3af' : '#f59e0b'}; background-color: #f8f9fa; border-radius: 4px;">
 		<div style="font-size: 12px; color: #6b7280; margin-bottom: 4px;"><strong style="color: #1f2328;">${escapeHtml(itemWhere(item))}</strong> · ${escapeHtml(itemWho(item))}</div>
 		<div style="font-size: 14px; color: #1f2328;">${textToHtml(item.body)}</div>
 	</td>
@@ -290,7 +290,10 @@ export function changesRequestedEmail(
 	};
 }
 
-/** A maintainer closed the submission so the contributor can fix it and resubmit. */
+/**
+ * A maintainer closed the submission so the contributor can fix it and resubmit. Suggestions a
+ * reviewer already committed (`applied`) are listed apart, under "Already changed for you".
+ */
 export function returnedEmail(
 	prNumber: number,
 	prUrl: string,
@@ -299,16 +302,26 @@ export function returnedEmail(
 ): EmailContent {
 	const cta = action(submissionUrl, prUrl, 'Fix it in the web editor');
 	const nr = noReply(true, submissionUrl);
-	const count = `${items.length} thing${items.length === 1 ? '' : 's'}`;
+	const todo = items.filter((item) => !item.applied);
+	const applied = items.filter((item) => item.applied);
+	const count = `${todo.length} thing${todo.length === 1 ? '' : 's'}`;
+	const intro = 'A reviewer looked at your filament database submission and sent it back';
+	const appliedNote =
+		'A reviewer already made these changes to your submission. They are in your changes when you open it in the editor.';
 	return {
 		subject: `Your filament submission needs a few changes`,
-		text: `A reviewer looked at your filament database submission and sent it back with ${count} to fix.\n\nFeedback:\n\n${feedbackListText(items)}\n\nYour changes load back into the editor with the feedback next to them. Then send it again.\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
+		text: `${todo.length ? `${intro} with ${count} to fix.\n\nFeedback:\n\n${feedbackListText(todo)}` : `${intro}.`}${applied.length ? `\n\nAlready changed for you:\n${appliedNote}\n\n${feedbackListText(applied)}` : ''}\n\nYour changes load back into the editor with the feedback next to them. Then send it again.\n\n${cta.text}\n\n${nr.text}\n\n${FOOTER_TEXT}\n`,
 		html: layout(
 			heading('Your submission needs a few changes') +
 				paragraph(
-					`A reviewer looked at your filament database submission and sent it back with <strong>${escapeHtml(count)}</strong> to fix.`
+					todo.length ? `${intro} with <strong>${escapeHtml(count)}</strong> to fix.` : `${intro}.`
 				) +
-				feedbackListHtml(items) +
+				(todo.length ? feedbackListHtml(todo) : '') +
+				(applied.length
+					? paragraph('<strong>Already changed for you</strong>') +
+						paragraph(`<span style="font-size: 14px; color: #4b5563;">${appliedNote}</span>`) +
+						feedbackListHtml(applied)
+					: '') +
 				paragraph(
 					'<span style="font-size: 14px; color: #4b5563;">Your changes load back into the editor with the feedback next to them. Then send it again.</span>'
 				) +

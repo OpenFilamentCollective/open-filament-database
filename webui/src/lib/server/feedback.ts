@@ -14,6 +14,8 @@
  * - A comment that starts with "note" (any case, e.g. "Note to self:") never counts. That is
  *   how maintainers write to each other on a PR.
  * - Nothing in a resolved thread counts. Resolving a thread is how a single item is dismissed.
+ *   The exception is a suggestion a reviewer committed to the PR ("applied"): it stays, resolved
+ *   or not, so the contributor sees what was changed for them. It is information, not a to-do.
  * - A "reject" comment is the reason for a rejection, not feedback (see `rejectComment`).
  * - The PR author's own comments, slash commands and dismissed reviews never count.
  *
@@ -146,19 +148,26 @@ export function isWebEditorPr(kind: PrKind): boolean {
 	return kind === 'bot' || kind === 'fork';
 }
 
+/** A GitHub suggestion block; group 1 is the text it would put in place of the lines. */
+const SUGGESTION = /```suggestion[^\n]*\n([\s\S]*?)```/g;
+
 /**
  * Turn a GitHub comment body into text a contributor can read without GitHub's renderer.
  * HTML comments (bot markers) go, images become their URL, and a suggestion block is
- * labelled as the value the reviewer proposes.
+ * labelled as the value the reviewer proposes, or, once `applied`, as the change they made.
  */
-export function cleanBody(body: string): string {
+export function cleanBody(body: string, { applied = false }: { applied?: boolean } = {}): string {
 	return (
 		body
 			.replace(/<!--[\s\S]*?-->/g, '')
 			.replace(/<img\b[^>]*\bsrc="([^"]+)"[^>]*>/gi, '[image: $1]')
-			.replace(/```suggestion[^\n]*\n([\s\S]*?)```/g, (_m, inner: string) => {
+			.replace(SUGGESTION, (_m, inner: string) => {
 				const text = inner.replace(/\n$/, '');
-				return text.trim() ? `Suggested change:\n${text}` : 'Suggested change: remove these lines';
+				if (!text.trim())
+					return applied
+						? 'Changed by the reviewer: removed these lines'
+						: 'Suggested change: remove these lines';
+				return `${applied ? 'Changed by the reviewer' : 'Suggested change'}:\n${text}`;
 			})
 			// The AI review tags each finding "_(AI opinion)_" (older runs: "_(unverified: AI
 			// opinion)_"). Every surface already says an item is automated, and a returned item
@@ -173,6 +182,49 @@ export function cleanBody(body: string): string {
 function excerpt(body: string, max = 200): string {
 	const text = cleanBody(body).replace(/\s+/g, ' ');
 	return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+// --- Applied suggestions ---
+
+/** The text of each suggestion block in a comment, as the lines it would write. */
+export function suggestionBlocks(body: string): string[] {
+	return [...body.replace(/\r\n/g, '\n').matchAll(SUGGESTION)].map((m) => m[1].replace(/\n$/, ''));
+}
+
+/**
+ * Lines as compared for "is this suggestion in the file": no whitespace (indentation, or
+ * spacing a later restyle changed) and no trailing comma (the line may now be the last one).
+ * Blank lines are dropped.
+ */
+function normalizedLines(text: string): string[] {
+	return text
+		.replace(/\r\n/g, '\n')
+		.split('\n')
+		.map((line) => line.replace(/\s+/g, '').replace(/,$/, ''))
+		.filter(Boolean);
+}
+
+/** How many times `block` appears as consecutive lines of `lines`. */
+function occurrences(lines: string[], block: string[]): number {
+	let count = 0;
+	for (let i = 0; i + block.length <= lines.length; i++) {
+		if (block.every((line, j) => lines[i + j] === line)) count++;
+	}
+	return count;
+}
+
+/**
+ * Whether a comment's suggestion is in the PR's head: every block of it appears in the file at
+ * the head more often than in the file the comment was written on (`original`, when known), so
+ * a line that was already there elsewhere doesn't count. A suggestion that only removes lines
+ * (an empty block) leaves nothing to look for, so it is never seen as applied.
+ */
+export function suggestionApplied(body: string, head: string, original: string | null): boolean {
+	const blocks = suggestionBlocks(body).map(normalizedLines);
+	if (blocks.length === 0 || blocks.some((block) => block.length === 0)) return false;
+	const headLines = normalizedLines(head);
+	const originalLines = original === null ? [] : normalizedLines(original);
+	return blocks.every((block) => occurrences(headLines, block) > occurrences(originalLines, block));
 }
 
 // --- Raw GraphQL shape (exported for tests) ---
@@ -316,8 +368,15 @@ export function summarizePr(raw: RawPullRequest): PrSummary {
 /**
  * Apply the feedback rules to a PR's comments. Locations carry the file and line but no
  * pointer yet; `getPrFeedback` fills those in from the file contents.
+ *
+ * `applied` holds the thread comments (by `databaseId`) whose suggestion a reviewer committed
+ * to the PR (`appliedSuggestions`). Those are shown as changes already made, even in a
+ * resolved thread.
  */
-export function selectFeedback(raw: RawPullRequest): PrFeedback {
+export function selectFeedback(
+	raw: RawPullRequest,
+	applied: ReadonlySet<number> = new Set()
+): PrFeedback {
 	const pr = summarizePr(raw);
 	const prAuthor = pr.authorIsBot ? null : pr.author;
 	const items: FeedbackItem[] = [];
@@ -423,11 +482,15 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 
 	// Inline threads.
 	for (const thread of raw.reviewThreads.nodes) {
-		if (thread.isResolved) continue;
+		if (thread.isResolved && !thread.comments.nodes.some((c) => applied.has(c.databaseId)))
+			continue;
 		const byId = new Map(thread.comments.nodes.map((c) => [c.databaseId, c]));
 		const root = thread.comments.nodes.find((c) => !c.replyTo) ?? thread.comments.nodes[0];
 		const threadId = root ? `t${root.databaseId}` : undefined;
 		for (const c of thread.comments.nodes) {
+			const isApplied = applied.has(c.databaseId);
+			// Of a resolved thread, only the change a reviewer made is kept.
+			if (thread.isResolved && !isApplied) continue;
 			// In a thread, only an answer counts as a reply: a fork author's own inline notes on
 			// their changes (revision.ts) start threads of their own.
 			const reply = c.replyTo || parseReplyMarker(c.body) ? asReply(c) : null;
@@ -459,10 +522,11 @@ export function selectFeedback(raw: RawPullRequest): PrFeedback {
 				source: fromLatestAi ? 'ai' : 'maintainer',
 				author: login(c.author),
 				authorName: profileName(c.author),
-				body: cleanBody(c.body),
+				body: cleanBody(c.body, { applied: isApplied }),
 				url: c.url,
 				createdAt: c.createdAt,
 				outdated: thread.isOutdated,
+				...(isApplied && { applied: true }),
 				context: parent
 					? { author: login(parent.author), excerpt: excerpt(parent.body) }
 					: undefined,
@@ -507,13 +571,17 @@ function answers(
 
 /**
  * The feedback still waiting for the contributor: newer than the last fix they sent, and not
- * answered by a reply since. After that it is back with the reviewer.
+ * answered by a reply since. After that it is back with the reviewer. A suggestion a reviewer
+ * already applied never waits on anyone.
  */
 export function awaitingContributor<
-	T extends Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread'>
+	T extends Pick<FeedbackItem, 'id' | 'createdAt' | 'kind' | 'thread' | 'applied'>
 >(items: T[], revisedAt: string | null, replies: ContributorReply[] = []): T[] {
 	return items.filter(
-		(item) => (!revisedAt || item.createdAt > revisedAt) && !replies.some((r) => answers(r, item))
+		(item) =>
+			!item.applied &&
+			(!revisedAt || item.createdAt > revisedAt) &&
+			!replies.some((r) => answers(r, item))
 	);
 }
 
@@ -584,11 +652,14 @@ function upstream(): { owner: string; repo: string } {
 	return { owner, repo };
 }
 
-/** Fill in each inline item's entity and pointer from the commented file's contents. */
-async function locate(token: string, raw: RawPullRequest, feedback: PrFeedback): Promise<void> {
+/** A file's text at a commit, or null when it can't be read. */
+type FileAt = (path: string, ref: string) => Promise<string | null>;
+
+/** Read files from the upstream repo, each (path, commit) once per feedback load. */
+function fileReader(token: string): FileAt {
 	const { owner, repo } = upstream();
 	const files = new Map<string, Promise<string | null>>();
-	const fileAt = (path: string, ref: string) => {
+	return (path, ref) => {
 		const key = `${ref}:${path}`;
 		if (!files.has(key)) {
 			files.set(
@@ -598,7 +669,46 @@ async function locate(token: string, raw: RawPullRequest, feedback: PrFeedback):
 		}
 		return files.get(key)!;
 	};
+}
 
+/**
+ * The thread comments whose suggestion a reviewer committed to the PR ("Commit suggestion" on
+ * GitHub), by `databaseId`. Only an outdated thread can hold one: committing a suggestion
+ * changes the lines it is on. Only comments that would be shown are checked, so each costs at
+ * most the file at the head (once per path) and the file it was written on, which `locate`
+ * reads for an outdated item anyway.
+ */
+async function appliedSuggestions(raw: RawPullRequest, fileAt: FileAt): Promise<Set<number>> {
+	const candidates = new Map<number, { comment: RawThreadComment; path: string }>();
+	for (const thread of raw.reviewThreads.nodes) {
+		if (!thread.isOutdated || thread.diffSide === 'LEFT') continue;
+		for (const comment of thread.comments.nodes) {
+			if (suggestionBlocks(comment.body).length > 0)
+				candidates.set(comment.databaseId, { comment, path: thread.path });
+		}
+	}
+	const applied = new Set<number>();
+	if (candidates.size === 0) return applied;
+
+	// The rules still apply to a change a reviewer made: a "Note", an older AI run, or the
+	// author's own suggestion is not shown, so it isn't worth reading files for.
+	const shown = selectFeedback(raw, new Set(candidates.keys())).items.filter((i) => i.applied);
+	await Promise.all(
+		shown.map(async (item) => {
+			const id = Number(item.id.slice(1));
+			const { comment, path } = candidates.get(id)!;
+			const head = await fileAt(path, raw.headRefOid);
+			if (head === null) return;
+			const ref = comment.originalCommit?.oid;
+			const original = ref ? await fileAt(path, ref) : null;
+			if (suggestionApplied(comment.body, head, original)) applied.add(id);
+		})
+	);
+	return applied;
+}
+
+/** Fill in each inline item's entity and pointer from the commented file's contents. */
+async function locate(raw: RawPullRequest, feedback: PrFeedback, fileAt: FileAt): Promise<void> {
 	// Which commit each inline comment's line refers to.
 	const commitFor = new Map<string, { ref: string | null; side: 'LEFT' | 'RIGHT' }>();
 	for (const thread of raw.reviewThreads.nodes) {
@@ -674,13 +784,14 @@ export async function getPrFeedback(prNumber: number, token: string): Promise<Pr
 	const hit = cache.get(prNumber);
 	if (hit && hit.updatedAt === raw.updatedAt) return hit.value;
 
-	const feedback = selectFeedback(raw);
+	const fileAt = fileReader(token);
+	const feedback = selectFeedback(raw, await appliedSuggestions(raw, fileAt));
 	if (feedback.truncated) {
 		console.warn(
 			`[Feedback] PR #${prNumber} has more than ${PAGE} comments, reviews or threads; only the newest are read`
 		);
 	}
-	await locate(token, raw, feedback);
+	await locate(raw, feedback, fileAt);
 	cache.set(prNumber, { updatedAt: raw.updatedAt, value: feedback });
 	return feedback;
 }
