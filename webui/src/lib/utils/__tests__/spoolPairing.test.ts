@@ -28,6 +28,10 @@ describe('spoolsCompatible', () => {
 		expect(spoolsCompatible(kg({ gtin: '111' }), kg())).toBe(true);
 	});
 
+	it('compares barcodes without leading zeros', () => {
+		expect(spoolsCompatible(kg({ gtin: '012345678905' }), kg({ ean: '0012345678905' }))).toBe(true);
+	});
+
 	it('treats different article numbers as different spools, blank ones as absent', () => {
 		expect(spoolsCompatible(kg({ article_number: 'A' }), kg({ article_number: 'B' }))).toBe(false);
 		expect(spoolsCompatible(kg({ article_number: ' ' }), kg({ article_number: 'B' }))).toBe(true);
