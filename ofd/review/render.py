@@ -94,7 +94,7 @@ def _value_line(e: dict) -> str:
 
 
 def suggestion_body(suggestion) -> str:
-    sources = {e.get("source_url") for e in suggestion.enrichments}
+    sources = {e.get("source_url") for e in suggestion.enrichments} - {None, ""}
     lines = [f"Suggested from the source{'s' if len(sources) > 1 else ''}:"]
     lines += [_value_line(e) for e in suggestion.enrichments]
     lines += ["", "```suggestion", *suggestion.replacement, "```"]
@@ -247,10 +247,19 @@ def job_summary(result: dict) -> str:
     else:
         lines += ["**AI review:** didn't run.", ""]
 
-    gate = (result.get("sustainability") or {}).get("gate") or {}
-    if gate.get("failures"):
-        lines.append(f"**Sustainability sources:** {gate['state']}, {quiet(gate['description'])}")
-        lines += [f"- {quiet(f)}" for f in gate["failures"]]
+    sus = result.get("sustainability") or {}
+    gate = sus.get("gate") or {}
+    warnings = [
+        f"- 🟡 `{entry['path']}` `{entry['pointer']}`: {quiet(w)}"
+        for entry in sus.get("entries") or []
+        for w in entry.get("warnings") or []
+    ]
+    if gate.get("failures") or warnings:
+        lines.append(
+            f"**Sustainability sources:** {gate.get('state')}, {quiet(gate.get('description'))}"
+        )
+        lines += [f"- {quiet(f)}" for f in gate.get("failures") or []]
+        lines += warnings
         lines.append("")
 
     if result.get("flipflops"):
@@ -261,7 +270,11 @@ def job_summary(result: dict) -> str:
     unread = [s for s in result.get("sources") or [] if not s.get("ok")]
     if unread:
         lines.append("**Couldn't read, check by hand:**")
-        lines += [f"- <{s['url']}> ({quiet(s.get('error') or 'unreadable')})" for s in unread]
+        for s in unread:
+            # The URL comes from the PR: link it only when it is a safe http(s) target.
+            url = safe_url(s["url"])
+            where = f"<{url}>" if url else f"`{quiet(s['url'])}`"
+            lines.append(f"- {where} ({quiet(s.get('error') or 'unreadable')})")
         lines.append("")
 
     lines += proofs_table(result)

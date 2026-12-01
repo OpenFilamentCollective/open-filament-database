@@ -393,3 +393,28 @@ def test_merged_tree_is_validated_outside_a_checkout(tmp_path, monkeypatch):
     _git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "drop")
     errors = merge.merged_tree_errors(tmp_path, "main~2", "HEAD")
     assert any(e.startswith("`ofd uuid continuity`") for e in errors), errors
+
+
+def test_checks_still_running_wait_and_keep_the_clock(monkeypatch):
+    """The bot's own `auto-merge` label re-runs some required checks; catching them
+    mid-run must not end the streak and drop the label."""
+    gh = FakeGitHub()
+    running = Eligibility(False, SHA, [Item("E1", True, "on"), Item("E16", False, "not green")])
+    cfg, snapshot = setup_merge(monkeypatch, gh, outcome=running)
+    snapshot.pr = {"mergeable": True}
+    snapshot.checks = {"Validate data - uuid continuity": "pending", "Brand sign-off": "success"}
+    out = merge._merge_one("o/r", ROOT, PR, cfg, dry_run=False, window=None)
+    assert out == "waiting: checks are still running"
+    assert gh.writes == []
+
+    snapshot.checks = {"Validate data - uuid continuity": "failure"}  # a real failure is recorded
+    assert merge._merge_one("o/r", ROOT, PR, cfg, dry_run=False, window=None).startswith(
+        "no longer eligible"
+    )
+    assert gh.writes == [("record", ""), UNLABEL]
+
+
+def test_checks_only_pending():
+    assert merge.checks_only_pending({"a": "pending", "b": "success", "Auto-merge": "neutral"})
+    assert not merge.checks_only_pending({"a": "pending", "b": "failure"})
+    assert not merge.checks_only_pending({"a": "success"})

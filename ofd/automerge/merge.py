@@ -28,6 +28,8 @@ from ofd.automerge.eligibility import (
     AUTOMERGE_LABEL_COLOR,
     AUTOMERGE_LABEL_DESCRIPTION,
     DELAY_MINUTES,
+    IGNORED_CONTEXTS,
+    SELF_CONTEXT,
     Eligibility,
     Snapshot,
     evaluate,
@@ -408,6 +410,18 @@ def _merge_reason(snapshot: Snapshot, repo_dir: Path) -> str:
     return "; ".join(parts or ["every check passed"]) + "; see the Auto-merge check."
 
 
+def checks_only_pending(checks: dict[str, str]) -> bool:
+    """True when every check that isn't green is merely still running."""
+    not_green = [
+        state
+        for name, state in checks.items()
+        if name != SELF_CONTEXT
+        and name not in IGNORED_CONTEXTS
+        and state not in ("success", "neutral", "skipped")
+    ]
+    return bool(not_green) and all(state == "pending" for state in not_green)
+
+
 def _merge_one(
     repo: str, repo_dir: Path, pr: dict, cfg: dict, dry_run: bool, window: datetime | None
 ) -> str:
@@ -433,6 +447,10 @@ def _merge_one(
         failed = {i.id for i in result.failures}
         if snapshot.pr.get("mergeable") is None and failed <= {"E18", "E20"}:
             return "waiting: GitHub has not computed mergeability yet"
+        # Checks still running (a label change re-runs some of them) are not a reason
+        # either: wait for them rather than end the streak.
+        if failed == {"E16"} and checks_only_pending(snapshot.checks):
+            return "waiting: checks are still running"
         if not dry_run:
             record.write(repo, result, previous, cfg["mode"])
             sync_label(repo, number, False, cfg["mode"])
