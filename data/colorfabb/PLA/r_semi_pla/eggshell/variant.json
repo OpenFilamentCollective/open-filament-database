@@ -4,6 +4,6 @@
   "name": "Eggshell",
   "color_hex": "#EADAC2",
   "traits": {
-    "industrially_compostable": true
+    "recycled": true
   }
 }

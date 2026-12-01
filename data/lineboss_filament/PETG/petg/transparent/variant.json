@@ -1,0 +1,9 @@
+{
+  "uuid": "b5045bc5-ea62-4a5a-b1e9-65b564a13063",
+  "id": "transparent",
+  "name": "Transparent",
+  "color_hex": "#E8ECE8",
+  "traits": {
+    "transparent": true
+  }
+}

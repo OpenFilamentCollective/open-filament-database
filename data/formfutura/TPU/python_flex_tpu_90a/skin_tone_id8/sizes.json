@@ -1,0 +1,32 @@
+[
+  {
+    "uuid": "b87c7540-440d-4cb5-bccf-f2197196d1f1",
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "container_material": "cardboard",
+    "empty_spool_weight": 140,
+    "article_number": "PF90-175ST08-00500",
+    "discontinued": false,
+    "purchase_links": [
+      {
+        "store_id": "formfutura",
+        "url": "https://www.formfutura.com/filaments/tpu/python-flex-tpu-90a"
+      }
+    ]
+  },
+  {
+    "uuid": "222f1be3-6404-4b4a-8221-d76cfa497310",
+    "filament_weight": 2300,
+    "diameter": 1.75,
+    "container_material": "plastic",
+    "empty_spool_weight": 625,
+    "article_number": "PF90-175ST08-02300",
+    "discontinued": false,
+    "purchase_links": [
+      {
+        "store_id": "formfutura",
+        "url": "https://www.formfutura.com/filaments/tpu/python-flex-tpu-90a"
+      }
+    ]
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "uuid": "351b33f8-bdb6-476f-949f-a298d538fafd",
+  "id": "rainbow_light_blue_yellow",
+  "name": "Rainbow Light Blue-Yellow",
+  "color_hex": [
+    "#38BAD2",
+    "#D4E564"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

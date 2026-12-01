@@ -4,6 +4,6 @@
   "name": "Blossom",
   "color_hex": "#FFCCCD",
   "traits": {
-    "industrially_compostable": true
+    "recycled": true
   }
 }

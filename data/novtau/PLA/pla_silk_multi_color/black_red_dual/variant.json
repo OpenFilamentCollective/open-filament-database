@@ -1,0 +1,13 @@
+{
+  "uuid": "9951f74b-c4a3-43f1-83db-a096e4e5195c",
+  "id": "black_red_dual",
+  "name": "Black-Red Dual",
+  "color_hex": [
+    "#222428",
+    "#98202D"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

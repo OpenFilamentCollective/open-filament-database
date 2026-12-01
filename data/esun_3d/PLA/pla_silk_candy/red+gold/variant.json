@@ -2,5 +2,8 @@
   "uuid": "bdbe30d6-a30d-4930-a78a-6caa03bc09d7",
   "id": "red+gold",
   "name": "Red+Gold",
-  "color_hex": "#FF4945"
+  "color_hex": "#FF4945",
+  "traits": {
+    "silk": true
+  }
 }

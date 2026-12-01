@@ -1,0 +1,15 @@
+{
+  "uuid": "800a1c2b-fdf0-427e-bd38-ba0f5f0abe5b",
+  "id": "glow_rainbow_spectrum",
+  "name": "Glow Rainbow Spectrum",
+  "color_hex": [
+    "#178DD2",
+    "#F8C666",
+    "#40A44C",
+    "#20D4C2"
+  ],
+  "traits": {
+    "glow": true,
+    "gradual_color_change": true
+  }
+}

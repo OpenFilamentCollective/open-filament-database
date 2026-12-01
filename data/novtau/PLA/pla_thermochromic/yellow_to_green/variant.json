@@ -1,0 +1,12 @@
+{
+  "uuid": "61f1c8ca-eea3-4a20-b22a-27313560cefc",
+  "id": "yellow_to_green",
+  "name": "Yellow to Green",
+  "color_hex": [
+    "#DCE342",
+    "#6FB830"
+  ],
+  "traits": {
+    "temperature_color_change": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "uuid": "ccd5499d-9bc0-4934-a9db-d956cbfeb3df",
+  "id": "red",
+  "name": "Red",
+  "color_hex": "#BC2726",
+  "transmission_distance": 3,
+  "discontinued": false
+}

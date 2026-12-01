@@ -1,0 +1,13 @@
+{
+  "uuid": "bb58f018-7abd-4ca0-a2c8-346291f9591d",
+  "id": "rainbow_star_sand",
+  "name": "Rainbow Star Sand",
+  "color_hex": [
+    "#D4C33A",
+    "#3FCFA0",
+    "#97CD76"
+  ],
+  "traits": {
+    "coextruded": true
+  }
+}

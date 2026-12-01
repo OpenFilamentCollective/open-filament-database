@@ -1,0 +1,9 @@
+{
+  "uuid": "e030fea0-05a1-4127-8aa8-334e058492e0",
+  "id": "asa",
+  "name": "ASA",
+  "diameter_tolerance": 0.04,
+  "density": 1.08,
+  "min_print_temperature": 250,
+  "max_print_temperature": 280
+}

@@ -1,5 +1,8 @@
 {
   "uuid": "dbdfc7ad-026f-4b0f-b0bf-2acd0649cc59",
+  "moved_from": [
+    "2650e6eb-03e8-47f7-84fc-bc58e4b8482a"
+  ],
   "id": "dual_color_black_red",
   "name": "Black + Red",
   "color_hex": [
@@ -10,7 +13,6 @@
   "traits": {
     "silk": true,
     "iridescent": true,
-    "coextruded": true,
-    "industrially_compostable": true
+    "coextruded": true
   }
 }

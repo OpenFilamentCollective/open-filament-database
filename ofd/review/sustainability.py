@@ -21,6 +21,10 @@ anything that couldn't be verified, a missing or failed AI pass, removed
 sustainability data and changes to the sustainability rules themselves all fail it.
 Only a maintainer's ``sustainability-verified`` label overrides it, and the review
 workflow drops that label again on every push that touches sustainability data.
+
+Mechanical values (``mechanical`` on filaments) are sourced the same way, from the
+brand's data sheet, so the gate checks them too: the quote must be on the sheet and
+hold the value and its ``±`` as written.
 """
 
 import json
@@ -29,8 +33,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
-from ofd.enrich.verify import Fetcher, Page, normalize, number_in, site_name
+from ofd.enrich.verify import Fetcher, Page, as_sites, normalize, number_in, site_name
 from ofd.review.gitdata import ChangedFile, TreeReader
+from ofd.validation.data_quality import GROUPED_UNITS, MECHANICAL_VALUES, _number_pattern
 
 STATUS_CONTEXT = "Sustainability sources"
 OVERRIDE_LABEL = "sustainability-verified"
@@ -58,6 +63,7 @@ TRAITS = {
 # to look at it.
 RULE_PATHS = (
     "schemas/sustainability_schema.json",
+    "schemas/mechanical_schema.json",
     "schemas/material_defaults_schema.json",
     "reference/",
     "ofd/review/sustainability.py",
@@ -94,9 +100,33 @@ class Entry:
         return asdict(self)
 
 
+def is_sourced_pointer(pointer: str) -> bool:
+    """A JSON pointer into sourced data: sustainability, container_details or mechanical."""
+    return (
+        "sustainability" in pointer
+        or "container_details" in pointer
+        or pointer == "/mechanical"
+        or pointer.startswith("/mechanical/")
+    )
+
+
+def _value_fields(section: str) -> tuple[str, ...]:
+    if section == "container_details":
+        return CONTAINER_VALUES
+    if section == "mechanical":
+        return MECHANICAL_VALUES
+    return SECTIONS[section]
+
+
 def entries_in(doc, kind: str) -> list[tuple[str, str, dict]]:
     """``(pointer, section, entry)`` for every sourced entry in one document."""
     found: list[tuple[str, str, dict]] = []
+    if kind == "filament" and isinstance(doc, dict) and isinstance(doc.get("mechanical"), list):
+        found += [
+            (f"/mechanical/{i}", "mechanical", item)
+            for i, item in enumerate(doc["mechanical"])
+            if isinstance(item, dict)
+        ]
     if kind in ("filament", "variant") and isinstance(doc, dict):
         block = doc.get("sustainability")
         if isinstance(block, dict):
@@ -198,8 +228,12 @@ def _fragments(quote: str) -> list[str]:
     return [f.strip() for f in re.split(r"…|\.\.\.|\[\.\.\.\]", normalize(quote)) if f.strip()]
 
 
-def check_quote(quote: str, values: list, page: Page) -> list[str]:
-    """Errors for a quote that isn't on ``page`` the way the entry uses it."""
+def check_quote(quote: str, values: list, page: Page, number_in=number_in) -> list[str]:
+    """Errors for a quote that isn't on ``page`` the way the entry uses it.
+
+    ``number_in(value, text)`` finds a value in a quote fragment; mechanical entries pass
+    the validator's matcher, which knows the thousands their unit groups (7,250 psi).
+    """
     fragments = _fragments(quote)
     if not fragments:
         return ["source_quote is empty"]
@@ -229,17 +263,14 @@ def _on_page(text: str, page: Page) -> bool:
     return normalize(text) in page.text
 
 
-def verify_entry(entry: Entry, fetcher: Fetcher, brand_site: str | None) -> None:
+def verify_entry(entry: Entry, fetcher: Fetcher, brand_site) -> None:
     """Fill ``entry.errors`` and ``entry.warnings``."""
     data = entry.data
     url = data.get("source_url") or ""
     quote = data.get("source_quote") or ""
-    value_fields = (
-        CONTAINER_VALUES if entry.section == "container_details" else SECTIONS[entry.section]
-    )
     values = [
         data[f]
-        for f in value_fields
+        for f in _value_fields(entry.section)
         if isinstance(data.get(f), (int, float)) and not isinstance(data.get(f), bool)
     ]
 
@@ -271,7 +302,13 @@ def verify_entry(entry: Entry, fetcher: Fetcher, brand_site: str | None) -> None
             f"and add the `{OVERRIDE_LABEL}` label if it is right"
         )
         return
-    entry.errors += check_quote(quote, values, page)
+    if entry.section == "mechanical":
+        grouped = data.get("unit") in GROUPED_UNITS
+        entry.errors += check_quote(
+            quote, values, page, lambda v, text: bool(_number_pattern(v, grouped).search(text))
+        )
+    else:
+        entry.errors += check_quote(quote, values, page)
     q = normalize(quote)
 
     # Details that, when given, must come from the source (rule 1: never invent).
@@ -344,22 +381,22 @@ def verify_entry(entry: Entry, fetcher: Fetcher, brand_site: str | None) -> None
         )
 
     host_site = site_name((urlsplit(url).hostname or "").lower())
-    if brand_site:
-        if data.get("source_type") == "primary" and host_site != brand_site:
+    sites = as_sites(brand_site)
+    if sites:
+        if data.get("source_type") == "primary" and host_site not in sites:
             entry.warnings.append(
-                f"`source_type: primary` but the source is not on the brand's own site ({brand_site})"
+                "`source_type: primary` but the source is not on the brand's own site "
+                f"({', '.join(sites)})"
             )
-        if data.get("source_type") == "secondary" and host_site == brand_site:
+        if data.get("source_type") == "secondary" and host_site in sites:
             entry.warnings.append("`source_type: secondary` but the source is the brand's own site")
 
 
-def verify_sourced(
-    section: str, data: dict, fetcher: Fetcher, site: str | None
-) -> tuple[list[str], list[str]]:
+def verify_sourced(section: str, data: dict, fetcher: Fetcher, site) -> tuple[list[str], list[str]]:
     """``(errors, warnings)`` for one sourced entry, outside a PR.
 
     ``section`` is a key of ``SECTIONS`` or ``"container_details"``; ``site`` is the
-    brand's ``site_name`` (see ``brand_site_name``). Used by ``ofd enrich``.
+    brand's site name or names (see ``brand_site_names``). Used by ``ofd enrich``.
     """
     entry = Entry("", "", section, data)
     verify_entry(entry, fetcher, site)
@@ -394,12 +431,18 @@ def brand_site_name(website: str | None) -> str | None:
     return site_name(host)
 
 
-def brand_site(tree: TreeReader, path: str) -> str | None:
+def brand_site_names(website) -> tuple[str, ...]:
+    """Site names for brand.json's ``website``, which is one URL or a list of them."""
+    urls = website if isinstance(website, list) else [website]
+    return tuple(dict.fromkeys(n for n in map(brand_site_name, urls) if n))
+
+
+def brand_site(tree: TreeReader, path: str) -> tuple[str, ...]:
     parts = PurePosixPath(path).parts
     if len(parts) < 2 or parts[0] != "data":
-        return None
+        return ()
     brand = tree.json(f"data/{parts[1]}/brand.json") or {}
-    return brand_site_name(brand.get("website") if isinstance(brand, dict) else None)
+    return brand_site_names(brand.get("website") if isinstance(brand, dict) else None)
 
 
 def verify_all(touch: Touch, head: TreeReader, fetcher: Fetcher | None = None) -> None:
@@ -438,9 +481,7 @@ def model_problems(touch: Touch, model: dict | None) -> list[str]:
         problems.append(f"AI: {verdict.get('summary') or verdict.get('verdict')}")
     for finding in model.get("findings") or []:
         pointer = finding.get("pointer") or ""
-        if finding.get("severity") == "error" and (
-            "sustainability" in pointer or "container_details" in pointer
-        ):
+        if finding.get("severity") == "error" and is_sourced_pointer(pointer):
             problems.append(f"AI: `{finding.get('path')}` `{pointer}`: {finding.get('message')}")
     return problems
 
@@ -451,7 +492,9 @@ def gate(touch: Touch, model: dict | None, override: str | None = None) -> dict:
     for entry in touch.entries:
         failures += [f"`{entry.path}` `{entry.pointer}`: {e}" for e in entry.errors]
     failures += [
-        f"`{e.path}` `{e.pointer}`: sustainability data removed; a maintainer must confirm"
+        f"`{e.path}` `{e.pointer}`: "
+        f"{'mechanical' if e.section == 'mechanical' else 'sustainability'} data removed; "
+        "a maintainer must confirm"
         for e in touch.removed
     ]
     failures += [
@@ -495,6 +538,13 @@ def context_section(touch: Touch) -> str:
         "using exactly the path and pointer shown. Fetch each source_url yourself.",
         "",
     ]
+    if any(e.section == "mechanical" for e in touch.entries + touch.removed):
+        lines += [
+            "Entries under `/mechanical/` are values from the brand's data sheet. The same "
+            "rules apply: the quote is on the sheet, and the value, its `±` and unit are as "
+            "printed there, for the print direction and conditions the entry names.",
+            "",
+        ]
     for entry in touch.entries:
         lines.append(f"### `{entry.path}` `{entry.pointer}` ({entry.status})")
         lines.append(f"```json\n{json.dumps(entry.data, indent=2, ensure_ascii=False)}\n```")

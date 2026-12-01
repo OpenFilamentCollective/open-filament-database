@@ -1,0 +1,9 @@
+{
+  "uuid": "2ab5b962-4027-412a-84f6-ad5575cb9dad",
+  "id": "light_pink",
+  "name": "Light Pink",
+  "color_hex": "#FBA3BE",
+  "traits": {
+    "high_flow": true
+  }
+}

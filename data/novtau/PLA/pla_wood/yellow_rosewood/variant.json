@@ -1,0 +1,9 @@
+{
+  "uuid": "a72044e5-3129-43cb-b59c-5e2d906d3b09",
+  "id": "yellow_rosewood",
+  "name": "Yellow Rosewood",
+  "color_hex": "#C28D5D",
+  "traits": {
+    "contains_wood": true
+  }
+}

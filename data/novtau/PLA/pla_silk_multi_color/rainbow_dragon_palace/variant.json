@@ -1,0 +1,14 @@
+{
+  "uuid": "36586762-3b78-4ce0-bae5-ceec35e2e329",
+  "id": "rainbow_dragon_palace",
+  "name": "Rainbow Dragon Palace",
+  "color_hex": [
+    "#CF8E34",
+    "#2B9E95",
+    "#709A54"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

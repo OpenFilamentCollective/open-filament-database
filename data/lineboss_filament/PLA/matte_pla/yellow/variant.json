@@ -1,0 +1,9 @@
+{
+  "uuid": "8f564777-7f9f-4aa7-b61e-80a436c6b1eb",
+  "id": "yellow",
+  "name": "Yellow",
+  "color_hex": "#FFD930",
+  "traits": {
+    "matte": true
+  }
+}

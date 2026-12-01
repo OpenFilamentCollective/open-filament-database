@@ -1,18 +1,27 @@
 [
   {
     "uuid": "fa53db68-871d-4384-9342-96658c1211db",
+    "moved_from": [
+      "3159107e-90d5-4e65-a149-8291527caf2f"
+    ],
     "filament_weight": 250,
     "diameter": 1.75,
     "discontinued": false
   },
   {
     "uuid": "c81585c1-7417-4a16-86af-0c1b1e499459",
+    "moved_from": [
+      "22a8fff4-c9ff-4d3c-a46c-7d557ce6fbab"
+    ],
     "filament_weight": 500,
     "diameter": 1.75,
     "discontinued": false
   },
   {
     "uuid": "e9f9c7f1-8f1a-4f89-980f-1d0feccdce7c",
+    "moved_from": [
+      "9c3d1014-53c1-45f2-8d76-1420713313d0"
+    ],
     "filament_weight": 1000,
     "diameter": 1.75,
     "empty_spool_weight": 220,
@@ -35,56 +44,95 @@
   },
   {
     "uuid": "c610053e-c961-4351-bc9a-429dfbc421f2",
+    "moved_from": [
+      "b941592e-93e8-4cbd-b275-f5459fdf8337"
+    ],
     "filament_weight": 2000,
     "diameter": 1.75,
     "discontinued": false
   },
   {
     "uuid": "fc1f30e9-d407-4fab-85b4-1126ab7f36dc",
+    "moved_from": [
+      "f5a13e90-eda5-45a3-af2d-3a9cbeb03b78"
+    ],
     "filament_weight": 3000,
     "diameter": 1.75,
     "discontinued": false
   },
   {
     "uuid": "303b799a-d10b-4c45-be64-db078a78bdbf",
+    "moved_from": [
+      "118a055a-e95b-4ae9-a434-901cde7b9071"
+    ],
     "filament_weight": 5000,
     "diameter": 1.75,
     "discontinued": false
   },
   {
     "uuid": "24bbbc99-748e-4b0f-a3d0-e4360da08d7d",
+    "moved_from": [
+      "919fe8d4-d34c-4035-8b53-0df0a26bf601"
+    ],
     "filament_weight": 250,
     "diameter": 2.85,
     "discontinued": false
   },
   {
     "uuid": "fc4005e6-7857-4bc2-a52b-aeb98ac8cee8",
+    "moved_from": [
+      "ef7a4424-96a4-4c6c-8a14-34402c0aaedb"
+    ],
     "filament_weight": 500,
     "diameter": 2.85,
     "discontinued": false
   },
   {
     "uuid": "10aef879-b490-4b49-beda-9d7bcb715600",
+    "moved_from": [
+      "0a8350b3-db1b-4b0d-8112-faf1f4aeb272"
+    ],
     "filament_weight": 1000,
     "diameter": 2.85,
     "discontinued": false
   },
   {
     "uuid": "2b5dbae2-6152-4fda-9b9c-d1a4730849c2",
+    "moved_from": [
+      "910b00f7-7533-4dc5-9127-dd2c85437357"
+    ],
     "filament_weight": 2000,
     "diameter": 2.85,
     "discontinued": false
   },
   {
     "uuid": "b539a1ca-1589-487b-a615-fd899f06c1fb",
+    "moved_from": [
+      "6607e5c1-7f60-45b4-8279-fe8b3c5e2bdc"
+    ],
     "filament_weight": 3000,
     "diameter": 2.85,
     "discontinued": false
   },
   {
     "uuid": "b266033b-b928-4fea-8f9d-2f40dfd6d4cf",
+    "moved_from": [
+      "8b675a01-c472-4948-bafd-059f6c238381"
+    ],
     "filament_weight": 5000,
     "diameter": 2.85,
     "discontinued": false
+  },
+  {
+    "uuid": "b12e75c7-74b6-41f8-a3e2-ffc299e6645b",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_material": "refill",
+    "purchase_links": [
+      {
+        "store_id": "sunlu",
+        "url": "https://store.sunlu.com/products/sunlu-refill-filament-pla-pla-2-0-compatible-with-2025-sunlu-third-generation-reusable-spool-bambulab-reusable-spool-spool-free-filament?variant=53379470262554"
+      }
+    ]
   }
 ]

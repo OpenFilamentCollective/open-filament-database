@@ -1,0 +1,15 @@
+{
+  "uuid": "85cbbd68-ac51-4c07-84bb-78b35ad11915",
+  "id": "matte_pla",
+  "name": "Matte PLA",
+  "diameter_tolerance": 0.02,
+  "density": 1.24,
+  "min_print_temperature": 190,
+  "max_print_temperature": 220,
+  "min_bed_temperature": 30,
+  "max_bed_temperature": 60,
+  "min_print_speed": 30,
+  "max_print_speed": 140,
+  "dry_temperature": 50,
+  "enclosure": "not_needed"
+}

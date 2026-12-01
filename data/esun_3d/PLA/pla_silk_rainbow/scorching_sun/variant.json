@@ -2,5 +2,8 @@
   "uuid": "1d70710a-33f4-407b-9c27-7c5a7c142363",
   "id": "scorching_sun",
   "name": "SCORCHING SUN",
-  "color_hex": "#C61F19"
+  "color_hex": "#C61F19",
+  "traits": {
+    "silk": true
+  }
 }

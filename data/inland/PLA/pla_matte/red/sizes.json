@@ -1,0 +1,17 @@
+[
+  {
+    "uuid": "048a1fb0-e2e9-49a5-a2d1-810188ad04e2",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "empty_spool_weight": 250,
+    "spool_core_diameter": 100,
+    "gtin": "618996745265",
+    "discontinued": false,
+    "purchase_links": [
+      {
+        "store_id": "microcenter",
+        "url": "https://microcenter.com/product/642923/inland-175mm-pla-3d-printer-filament-1kg-(22-lbs)-cardboard-spool-matte-red"
+      }
+    ]
+  }
+]

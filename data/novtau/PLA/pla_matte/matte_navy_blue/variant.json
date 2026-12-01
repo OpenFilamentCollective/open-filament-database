@@ -1,0 +1,9 @@
+{
+  "uuid": "8982af2a-7ce3-4c03-ba9b-aa518f849c1e",
+  "id": "matte_navy_blue",
+  "name": "Matte Navy Blue",
+  "color_hex": "#33455E",
+  "traits": {
+    "matte": true
+  }
+}

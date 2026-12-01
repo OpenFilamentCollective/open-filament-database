@@ -1,0 +1,14 @@
+{
+  "uuid": "760f5192-2ab2-44c6-9ce1-4d4ab688cb97",
+  "id": "rainbow_sunrise",
+  "name": "Rainbow Sunrise",
+  "color_hex": [
+    "#EE803E",
+    "#4D9FB4",
+    "#C1C87A"
+  ],
+  "traits": {
+    "matte": true,
+    "coextruded": true
+  }
+}

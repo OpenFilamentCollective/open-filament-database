@@ -10,13 +10,13 @@
     "max_bed_temperature": 100,
     "slicer_settings": {
         "orcaslicer": {
-            "generic_id": "GFB99",
-            "id": "OEABSB00",
+            "generic_id": "OFY9muEs",
+            "id": "OFxOHhZw",
             "profile_name": "Elegoo ABS"
         },
         "elegooslicer": {
             "generic_id": "GFB99",
-            "id": "OEABSB00",
+            "id": "EABSB00",
             "profile_name": "Elegoo ABS"
         }
     }

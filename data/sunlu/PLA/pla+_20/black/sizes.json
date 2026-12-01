@@ -87,5 +87,17 @@
     "filament_weight": 5000,
     "diameter": 2.85,
     "discontinued": false
+  },
+  {
+    "uuid": "37e4626a-0d95-4b08-a309-0d7d7ff296cd",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_material": "refill",
+    "purchase_links": [
+      {
+        "store_id": "sunlu",
+        "url": "https://store.sunlu.com/products/sunlu-refill-filament-pla-pla-2-0-compatible-with-2025-sunlu-third-generation-reusable-spool-bambulab-reusable-spool-spool-free-filament?variant=50653618307354"
+      }
+    ]
   }
 ]

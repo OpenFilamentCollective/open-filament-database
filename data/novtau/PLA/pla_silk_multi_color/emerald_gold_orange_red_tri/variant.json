@@ -1,0 +1,14 @@
+{
+  "uuid": "9b8f4968-7779-4dff-8184-4b4ff1e3d01e",
+  "id": "emerald_gold_orange_red_tri",
+  "name": "Emerald-Gold-Orange Red Tri",
+  "color_hex": [
+    "#D18C24",
+    "#0A6F4C",
+    "#C01120"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

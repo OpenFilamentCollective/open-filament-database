@@ -1,0 +1,13 @@
+{
+  "uuid": "c3d5367a-75d9-4311-8bd1-077b7b9aa5e7",
+  "id": "rainbow_red_blue",
+  "name": "Rainbow Red-Blue",
+  "color_hex": [
+    "#66BDEB",
+    "#DF7EAB"
+  ],
+  "traits": {
+    "matte": true,
+    "coextruded": true
+  }
+}

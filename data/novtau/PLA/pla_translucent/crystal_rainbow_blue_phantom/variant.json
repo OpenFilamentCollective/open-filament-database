@@ -1,0 +1,14 @@
+{
+  "uuid": "f8816238-e7e2-4f15-9150-4b6d16eb37d9",
+  "id": "crystal_rainbow_blue_phantom",
+  "name": "Crystal Rainbow Blue Phantom",
+  "color_hex": [
+    "#63B1E0",
+    "#B384D0",
+    "#8C98DF"
+  ],
+  "traits": {
+    "translucent": true,
+    "gradual_color_change": true
+  }
+}

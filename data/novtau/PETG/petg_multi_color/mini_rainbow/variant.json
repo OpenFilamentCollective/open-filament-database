@@ -1,0 +1,13 @@
+{
+  "uuid": "83a42a25-94b2-4341-b701-304de87c689d",
+  "id": "mini_rainbow",
+  "name": "Mini Rainbow",
+  "color_hex": [
+    "#C1679F",
+    "#51A2D0",
+    "#D2C067"
+  ],
+  "traits": {
+    "coextruded": true
+  }
+}

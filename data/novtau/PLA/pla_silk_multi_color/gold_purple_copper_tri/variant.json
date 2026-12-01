@@ -1,0 +1,14 @@
+{
+  "uuid": "53614f22-bee6-40d3-ae33-9d9f9ee57203",
+  "id": "gold_purple_copper_tri",
+  "name": "Gold-Purple-Copper Tri",
+  "color_hex": [
+    "#D4A146",
+    "#64316E",
+    "#A65A38"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

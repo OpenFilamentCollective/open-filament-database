@@ -1,0 +1,9 @@
+{
+  "uuid": "2b6dafa7-6aba-4af6-82df-9290d228ee8e",
+  "id": "pink_purple",
+  "name": "Pink Purple",
+  "color_hex": "#EA52CA",
+  "traits": {
+    "high_flow": true
+  }
+}

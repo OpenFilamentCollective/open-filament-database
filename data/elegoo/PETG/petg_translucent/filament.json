@@ -15,13 +15,13 @@
     "discontinued": false,
     "slicer_settings": {
         "orcaslicer": {
-            "generic_id": "GFG99",
-            "id": "OEPETGB0",
+            "generic_id": "OFYPdQJh",
+            "id": "OF6Ll8lK",
             "profile_name": "Elegoo PETG Translucent"
         },
         "elegooslicer": {
             "generic_id": "GFG99",
-            "id": "OEPETGB0",
+            "id": "EPETGB00",
             "profile_name": "Elegoo PETG Translucent"
         }
     }

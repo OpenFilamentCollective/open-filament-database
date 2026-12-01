@@ -16,7 +16,7 @@ Committing the bot's own suggestions doesn't trigger another AI pass: the last o
 
 ## Auto-merge
 
-The **Auto-merge** check decides, after an hour with every check green. Adding the `hold` label stops it.
+The **Auto-merge** check decides. Eligible PRs merge once a night, at 22:00 Copenhagen time, before the 00:00 import, if every check has been green for at least an hour by then. A PR that becomes eligible after 21:00 waits for the next night. Adding the `hold` label stops it.
 
 | The PR... | Bar |
 |---|---|
@@ -25,11 +25,13 @@ The **Auto-merge** check decides, after an hour with every check green. Adding t
 | **changes** any other value, such as a name, colour, trait or link | Merges unless the AI review raises a 🔴 error on it, like new data. |
 | **deletes**, renames or removes anything, or changes an `id`, `uuid` or `slicer_ids` | Always needs a maintainer. |
 
-It never auto-merges claimed brands (their representative signs off), or sustainability data. The full checklist (E1–E22) is in [`ofd/automerge/eligibility.py`](../ofd/automerge/eligibility.py) and on each PR's Auto-merge check.
+It never auto-merges claimed brands (their representative signs off), sustainability data or mechanical data. The full checklist (E1–E22) is in [`ofd/automerge/eligibility.py`](../ofd/automerge/eligibility.py) and on each PR's Auto-merge check.
 
 ## Sustainability data
 
 Sustainability figures feed CO2 calculations, so the `Sustainability sources` status fails closed. Every figure must be on its source, verbatim, and confirmed by the AI review. See [the manual](manual.md#-sustainability-data).
+
+Mechanical values (`mechanical` on filaments) go through the same status: each one must be on its data sheet, verbatim, and confirmed by the AI review. See [the manual](manual.md#-mechanical-data).
 
 A maintainer who has checked a figure by hand can add the `sustainability-verified` label. A later push that touches sustainability data removes the label again.
 

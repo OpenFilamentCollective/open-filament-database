@@ -14,5 +14,17 @@
         "url": "https://www.3djake.com/sunlu/pla-transparent-orange-1"
       }
     ]
+  },
+  {
+    "uuid": "b7c481d9-8ddb-4704-9f29-0e393b7e26b5",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_material": "refill",
+    "purchase_links": [
+      {
+        "store_id": "sunlu",
+        "url": "https://store.sunlu.com/products/sunlu-refill-filament-pla-pla-2-0-compatible-with-2025-sunlu-third-generation-reusable-spool-bambulab-reusable-spool-spool-free-filament?variant=51042641117466"
+      }
+    ]
   }
 ]

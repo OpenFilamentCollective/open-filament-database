@@ -1,0 +1,9 @@
+{
+  "uuid": "9e905458-1b4d-4841-9deb-d82bd253ab26",
+  "id": "blue",
+  "name": "Blue",
+  "color_hex": "#0092E9",
+  "traits": {
+    "matte": true
+  }
+}

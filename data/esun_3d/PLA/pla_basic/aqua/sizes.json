@@ -13,5 +13,19 @@
         "url": "https://esun3dstore.com/products/epla"
       }
     ]
+  },
+  {
+    "uuid": "6daceef0-7ac5-4bf2-b7ea-ef5e6d3bd598",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_material": "refill",
+    "gtin": "6922572225602",
+    "article_number": "PLA-Basic175O-AQ1R1",
+    "purchase_links": [
+      {
+        "store_id": "3djake",
+        "url": "https://www.3djake.com/esun/pla-basic-aqua?sai=38194"
+      }
+    ]
   }
 ]

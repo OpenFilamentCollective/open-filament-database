@@ -1,0 +1,8 @@
+{
+  "uuid": "85cf277e-63f9-4119-8de7-518bc8c78fe8",
+  "id": "white",
+  "name": "White",
+  "color_hex": "#FFFFFF",
+  "transmission_distance": 5,
+  "discontinued": false
+}

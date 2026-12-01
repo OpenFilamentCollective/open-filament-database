@@ -4,6 +4,6 @@
   "name": "Charcoal",
   "color_hex": "#9FA4A8",
   "traits": {
-    "industrially_compostable": true
+    "recycled": true
   }
 }

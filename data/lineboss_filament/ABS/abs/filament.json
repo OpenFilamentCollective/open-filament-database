@@ -1,0 +1,15 @@
+{
+  "uuid": "9486b7c6-a839-461f-88ae-14024972d294",
+  "id": "abs",
+  "name": "ABS",
+  "diameter_tolerance": 0.02,
+  "density": 1.04,
+  "min_print_temperature": 230,
+  "max_print_temperature": 280,
+  "min_bed_temperature": 100,
+  "max_bed_temperature": 110,
+  "min_print_speed": 20,
+  "max_print_speed": 150,
+  "dry_temperature": 90,
+  "enclosure": "recommended"
+}
