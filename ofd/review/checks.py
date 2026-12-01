@@ -360,7 +360,7 @@ def check_variant(change: ChangedFile, head: TreeReader) -> list[Finding]:
                 "warning",
                 change.path,
                 f"`color_hex` went from {len(before_hexes)} colours to {after_count}. "
-                f"Multi-colour spools keep every colour (#327).",
+                "Multi-colour spools keep every colour.",
                 "/color_hex",
             )
         )

@@ -7,6 +7,7 @@ PRs whose hand-fixes motivated them.
 
 import json
 import os
+import re
 import subprocess
 
 import pytest
@@ -16,7 +17,7 @@ from ofd.review.flipflop import _MISSING, Change, FlipFlop, detect
 from ofd.review.gitdata import TreeReader, changed_files
 from ofd.review.jsonlines import line_of, pointer_lines
 from ofd.review.render import extract_ai_section, inline_comments, summary
-from ofd.review.suggest import build_suggestions
+from ofd.review.suggest import Suggestion, build_suggestions
 
 PLA = "data/acme/PLA"
 
@@ -386,14 +387,13 @@ def test_summary_keeps_the_previous_ai_section_on_a_free_rerun():
         {"pr": 1, "head_sha": "b" * 40, "findings": [], "model": None}, extract_ai_section(first)
     )
     assert "Looks good." in rerun
-    assert "No AI review on this run" not in rerun
     # Carried over from commit a…, so it says it's outdated, once, however often it's carried.
-    assert "**Outdated:**" in rerun and "`aaaaaaa`" in rerun
+    assert "> ⚠️ **Outdated:** this AI review is of an earlier commit.\n" in rerun
     again = summary(
         {"pr": 1, "head_sha": "c" * 40, "findings": [], "model": None}, extract_ai_section(rerun)
     )
     assert again.count("**Outdated:**") == 1
-    assert "**Automated review** of `ccccccc`" in again
+    assert "aaaaaaa" not in visible(again) and "ccccccc" not in visible(again)
 
 
 def test_model_text_cannot_ping_people():
@@ -416,11 +416,19 @@ def test_spend_marker_round_trips():
     assert parse_spend(text) == 1.5
 
 
-def test_the_footer_shows_the_cost_but_not_the_model():
+def visible(markdown: str) -> str:
+    """What a reader sees: the comment without its hidden markers."""
+    return re.sub(r"<!--.*?-->", "", markdown)
+
+
+def test_the_comment_shows_no_cost_model_commit_or_run():
+    merge = "https://ofd.example/review/merge/1"
     text = summary(
         {
             "pr": 1,
+            "repo": "o/r",
             "head_sha": "a" * 40,
+            "has_data": True,
             "findings": [],
             "spent_usd": 0.02,
             "model": {
@@ -429,11 +437,128 @@ def test_the_footer_shows_the_cost_but_not_the_model():
                 "summary": "Fine.",
                 "findings": [],
             },
+        },
+        merge_url=merge,
+    )
+    assert [line for line in visible(text).splitlines() if line.strip()] == [
+        "**Automated review**",
+        "Fine.",
+        f"**Maintainers:** [✅ LGTM & merge]({merge})",
+    ]
+    # The markers stay: the spend cap and the carry-over read them back.
+    assert "<!-- ofd-ai-review:spent=0.02 -->" in text
+    assert f"<!-- ofd-ai-review:sha={'a' * 40} -->" in text
+    assert text.rstrip().splitlines()[-1] == f"**Maintainers:** [✅ LGTM & merge]({merge})"
+
+
+def test_a_failed_ai_review_says_so_and_leaves_the_reason_to_the_run():
+    from ofd.review.render import job_summary
+
+    result = {
+        "pr": 1,
+        "head_sha": "a" * 40,
+        "findings": [],
+        "model": {"error": "this PR has used its $6.00 review budget"},
+    }
+    text = summary(result)
+    assert "_The AI review didn't complete._" in text
+    assert "budget" not in text
+    assert "**AI review didn't complete:** this PR has used its $6.00 review budget" in (
+        job_summary(result)
+    )
+
+
+def test_an_old_ai_section_loses_its_cost_and_tags_when_kept():
+    """Sections posted before the comment was trimmed still carry the backend bits."""
+    old = "\n".join(
+        [
+            "<!-- ofd-ai-review:ai -->",
+            f"<!-- ofd-ai-review:sha={'a' * 40} -->",
+            "_AI review of `bbbbbbb`, carried over: the new commits only apply its suggestions._",
+            "",
+            "Adds a colour.",
+            "",
+            "- 🟡 `p` `/x`: Typo. _(unverified: not a value this PR changes)_",
+            "- 🔵 `p` `/y`: Hm. _(AI opinion)_",
+            "- 🔴 `p` `/z`: Wrong. · [source](https://x.example/tds.pdf) "
+            "**(verified on the brand's site)**",
+            "- ⚪ Couldn't read, check by hand: <https://x.example> (HTTP 403)",
+            "- 💬 2 comments on the diff",
+            "",
+            "<sub>claude-haiku-5-5 · $0.02</sub>",
+            "<!-- /ofd-ai-review:ai -->",
+        ]
+    )
+    text = visible(
+        summary({"head_sha": "c" * 40, "findings": [], "model": None}, extract_ai_section(old))
+    )
+    assert "Adds a colour." in text
+    assert "Typo.\n" in text and "Hm.\n" in text and "💬 2 comments on the diff" in text
+    assert "Wrong. · [source](https://x.example/tds.pdf)\n" in text
+    for gone in ("$", "claude", "carried over", "unverified", "opinion", "Couldn't", "bbbbbbb"):
+        assert gone not in text
+
+
+def test_flip_flops_show_the_values_not_commits_or_authors():
+    flip = FlipFlop(
+        "data/esun_3d/PLA/pla_hs/filament.json",
+        "/density",
+        "revert",
+        1.24,
+        [
+            Change(1.24, "Alice", "d64127a" + "0" * 33, ""),
+            Change(1.21, "Bob", "bb505ce" + "0" * 33, ""),
+        ],
+    )
+    result = {"head_sha": "a" * 40, "findings": [], "flipflops": [flip.to_dict()]}
+    text = summary(json.loads(json.dumps(result)))
+    assert (
+        "- 🔁 `data/esun_3d/PLA/pla_hs/filament.json`: `/density` has been changed back and "
+        "forth before (`1.24` → `1.21` → `1.24`). Please add the source for this value to the "
+        "PR description."
+    ) in text
+    assert "Alice" not in text and "d64127a" not in text
+
+
+TDS = "https://acme.example/tds.pdf"
+DENSITY = {
+    "path": f"{PLA}/basic/filament.json",
+    "pointer": "/density",
+    "value": 1.21,
+    "source_url": TDS,
+    "confidence": "high",
+    "note": "TDS physical properties table.",
+}
+
+
+def test_a_suggestion_shows_each_value_and_its_source_only():
+    from ofd.review.render import suggestion_body
+
+    body = suggestion_body(Suggestion(DENSITY["path"], 6, 6, ['  "density": 1.21,'], [DENSITY]))
+    assert body == "\n".join(
+        [
+            "Suggested from the source:",
+            f"- `/density` = `1.21` ([source]({TDS}))",
+            "",
+            "```suggestion",
+            '  "density": 1.21,',
+            "```",
+        ]
+    )
+
+
+def test_data_outside_the_diff_shows_each_value_and_its_source_only():
+    text = summary(
+        {
+            "head_sha": "a" * 40,
+            "findings": [],
+            "model": {"summary": "", "findings": []},
+            "manual": [[DENSITY, "outside the lines this PR changed"]],
         }
     )
-    assert "<sub>$0.02</sub>" in text
-    assert "claude-haiku" not in text
-    assert "<!-- ofd-ai-review:spent=0.02 -->" in text
+    assert "<summary>Data found outside the diff (add by hand)</summary>" in text
+    assert f"`{DENSITY['path']}`:\n- `/density` = `1.21` ([source]({TDS}))\n" in text
+    assert "high" not in text and "outside the lines" not in text and "TDS physical" not in text
 
 
 NEBULA_TDS = "https://example.com/nebula 607 (TDS).pdf"
@@ -456,7 +581,8 @@ def test_a_findings_source_is_linked_inline_and_in_the_summary(repo):
     path = f"{PLA}/basic/filament.json"
     comments, _ = inline_comments({"findings": [nebula_finding(path)]}, None, changes)
     link = "[source](https://example.com/nebula%20607%20%28TDS%29.pdf)"
-    assert f"not 0-50. · {link}" in comments[0]["body"]
+    # Just the finding and its source: no "verified"/"unverified"/"AI opinion" tags.
+    assert comments[0]["body"].endswith(f"not 0-50. · {link}")
 
     text = summary(
         {
@@ -467,7 +593,7 @@ def test_a_findings_source_is_linked_inline_and_in_the_summary(repo):
             "not_placed": [nebula_finding("data/elsewhere.json")],
         }
     )
-    assert f"not 0-50. · {link}" in text
+    assert f"not 0-50. · {link}\n" in text
 
 
 def test_only_safe_http_links_are_rendered():

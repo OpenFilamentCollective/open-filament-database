@@ -1,20 +1,38 @@
 # Automated review
 
-Every pull request gets one comment from the bot, updated on each push. It sticks to what needs doing. This page covers why it says what it says.
+Every pull request gets one comment from the bot, updated on each push. It is written for the contributor and sticks to what needs doing. This page covers why it says what it says.
 
 ## What it checks
 
 1. **Scripts** check every changed file against the mistakes maintainers kept fixing by hand: template temperatures, a datasheet link that is really a shop page, a multi-colour spool with one hex, a changed `id`, and similar. 🔴 means wrong, 🟡 very likely wrong, 🔵 worth a look.
    - UUIDs and `moved_from` are not part of the review. The `Validate data - uuids` and `Validate data - uuid continuity` checks own them, because they understand moves and merges and the diff doesn't.
-2. **History**: a value being set back to one another contributor already replaced shows up as going "back and forth".
+2. **History**: a value being set back to one another contributor already replaced shows up as going "back and forth". The comment asks for the value's source in the PR description.
 3. **The AI review** reads the diff and the sources the PR links to, and looks up data the PR left empty.
    - Anything it finds arrives as a suggestion. **Commit suggestion** applies it, and a script has already re-fetched its source.
    - When it finds nothing, it says nothing.
    - It never asks contributors to fill in fields, or to "confirm" a page. It opens the page itself.
-   - Its findings are opinions unless a script verified them against the brand's site.
+   - Its findings are opinions. When one cites a page, a script re-checks it on the brand's site for auto-merge.
    - Whatever it cites from a datasheet or page is linked. A finding that cites one without a link is dropped, unless it is a 🔴 error.
 
 Committing the bot's own suggestions doesn't trigger another AI pass: the last one is carried forward.
+
+## The comment
+
+The summary comment holds only what the contributor needs:
+
+- what the PR does, with links to the datasheets the review read;
+- what to fix, each with its source where there is one: script findings, AI findings that couldn't go on a line of the diff, values that went back and forth, and data found outside the diff to add by hand;
+- how many comments and suggestions are on the diff;
+- one line when the sustainability data or a claimed brand holds the PR;
+- at the end, the maintainers' **LGTM & merge** link.
+
+On the diff, a comment is a finding and its source, and a suggestion lists each value with its source.
+
+What used to be in the comment for maintainers is elsewhere now:
+
+- whether the PR auto-merges: the `auto-merge` label, and the reasons on the **Auto-merge** check;
+- the model and its cost, why an AI review didn't complete, the sustainability problems, who set a back-and-forth value when, sources that couldn't be read, and which changed values were proven: the job summary of the AI review run (the `Sustainability sources` check's Details link opens it);
+- everything else: the run's `ai-review-<PR>` artifact (`review.json`).
 
 ## Auto-merge
 
@@ -33,7 +51,7 @@ It never auto-merges claimed brands (their representative signs off), sustainabi
 
 ## Sustainability data
 
-Sustainability figures feed CO2 calculations, so the `Sustainability sources` status fails closed. Every figure must be on its source, verbatim, and confirmed by the AI review. See [the manual](manual.md#-sustainability-data).
+Sustainability figures feed CO2 calculations, so the `Sustainability sources` status fails closed. Every figure must be on its source, verbatim, and confirmed by the AI review. See [the manual](manual.md#-sustainability-data). When the status fails, its Details link lists the problems.
 
 Mechanical values (`mechanical` on filaments) go through the same status: each one must be on its data sheet, verbatim, and confirmed by the AI review. See [the manual](manual.md#-mechanical-data).
 

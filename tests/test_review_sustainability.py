@@ -4,14 +4,12 @@ The gate must fail closed: these pin every way a sustainability change can get p
 review, so a regression shows up here before it shows up in consumer marketing.
 """
 
-import copy
-
 import pytest
 from test_review import PLA, Repo, filament
 
 from ofd.enrich.verify import Page, normalize
 from ofd.review.gitdata import TreeReader, changed_files
-from ofd.review.render import summary
+from ofd.review.render import job_summary, summary
 from ofd.review.sustainability import (
     Entry,
     brand_site_name,
@@ -330,9 +328,21 @@ def test_summary_shows_the_gate(repo):
         },
     }
     text = summary(result)
-    assert "🌱 **Sustainability blocked**" in text
-    assert "quote text not found" in text
-    assert "docs/automated-review.md#sustainability-data" in text
+    (line,) = [ln for ln in text.splitlines() if "🌱" in ln]
+    assert "1 problem:" in line and "`Sustainability sources`" in line
+    assert "docs/automated-review.md#sustainability-data" in line
+    # The problems themselves are in the run's job summary, where the status links.
+    assert "quote text not found" not in text
+    assert "quote text not found" in job_summary({**result, "pr": 1})
+
+
+def test_a_passing_or_overridden_gate_says_nothing():
+    for gate_ in (
+        {"state": "success", "description": "1 sustainability entry verified", "failures": []},
+        {"state": "success", "description": "1 problem(s) overridden by @x", "failures": ["f"]},
+    ):
+        result = {"head_sha": "a" * 40, "sustainability": {"touched": True, "gate": gate_}}
+        assert "🌱" not in summary(result)
 
 
 def test_reviewer_never_suggests_sustainability_values(repo):
@@ -640,61 +650,13 @@ def _proof_result():
     return {**_result("a" * 40), "repo": "o/r", "leaves": leaves, "proofs": proofs}
 
 
-def _judged(monkeypatch, result: dict) -> dict:
-    """``result`` with the Auto-merge checklist ``post`` adds before rendering."""
-    from ofd.review import run
-
-    monkeypatch.setenv("OFD_AUTOMERGE", "on")
-    monkeypatch.setenv("OFD_AUTOMERGE_APP_ID", "1")
-    monkeypatch.setenv("GH_TOKEN", "t")
-    monkeypatch.setattr(run, "github", FakeGitHub(result["head_sha"]))
-    result = copy.deepcopy(result)
-    added = {leaf["path"] for leaf in result["leaves"] if leaf["file_status"] == "A"}
-    result.setdefault(
-        "raw_diff",
-        [
-            ("A", "000000", "100644", p) if p in added else ("M", "100644", "100644", p)
-            for p in dict.fromkeys(leaf["path"] for leaf in result["leaves"])
-        ],
-    )
-    result["sustainability"]["gate"] = run.gate_from_result(result)
-    pr = {
-        "state": "open",
-        "draft": False,
-        "base": {"ref": "main", "repo": {"default_branch": "main"}},
-        "head": {"sha": result["head_sha"]},
-        "labels": [],
-        "user": {"login": "contributor"},
-    }
-    result["automerge"] = run.automerge_status("o/r", result, pr)
-    return result
-
-
-def test_summary_tables_proven_and_unproven_values(monkeypatch):
-    text = summary(_judged(monkeypatch, _proof_result()))
-    assert "Changed values: 1 of 2 proven" in text
+def test_proofs_are_in_the_job_summary_not_the_comment():
+    result = _proof_result()
+    text = job_summary(result)
+    assert "**Changed values:** 1 of 2 proven" in text
     assert "| ✅ | [brand page](" in text
     assert "quote not on the page" in text
-    assert "held back: " in text
-    assert "1 changed value(s) unproven" in text
-    assert "https://github.com/o/r/pull/1/checks" in text
-
-
-def test_findings_are_tagged_by_script_verdict():
-    from ofd.review.render import finding_tag
-
-    finding = {
-        "path": "p",
-        "pointer": "/x",
-        "evidence": {"source_url": URL, "quote": "q", "value": 1},
-    }
-    assert "verified on the brand's site" in finding_tag(
-        finding, {("p", "/x"): {"verdict": "verified"}}
-    )
-    assert "unverified: off-site" in finding_tag(
-        finding, {("p", "/x"): {"verdict": "unverified", "reason": "off-site"}}
-    )
-    assert "AI opinion" in finding_tag({"path": "p", "pointer": "/x"}, {})
+    assert "proven" not in summary(result)
 
 
 def test_only_script_verified_contradictions_become_fixes(monkeypatch, repo):
@@ -813,27 +775,6 @@ def test_a_source_log_change_still_needs_the_model():
     ]
 
 
-def test_the_automerge_line_follows_the_checklist(monkeypatch):
-    """It used to promise a merge the checklist then refused (no AI pass, E13)."""
-    new = {
-        "path": f"{PLA}/basic/red/variant.json",
-        "pointer": "",
-        "op": "add",
-        "before": None,
-        "after": {"name": "Red"},
-        "kind": "variant",
-        "file_status": "A",
-    }
-    base = {**_result("a" * 40), "repo": "o/r", "leaves": [new], "proofs": {}}
-    unreviewed = _judged(monkeypatch, {**base, "model": None})
-    assert "no completed AI review of this commit" in summary(unreviewed)
-    reviewed = {**base, "model": {"model": "m", "cost_usd": 0, "summary": "", "findings": []}}
-    assert "can merge on its own" in summary(_judged(monkeypatch, reviewed))
-    red = {"path": new["path"], "severity": "error", "message": "Wrong colour."}
-    reviewed["model"] = {**reviewed["model"], "findings": [red]}
-    assert "1 🔴 AI finding(s)" in summary(_judged(monkeypatch, reviewed))
-
-
 def test_a_failing_gate_lists_every_failure():
     result = {
         "head_sha": "a" * 40,
@@ -850,7 +791,8 @@ def test_a_failing_gate_lists_every_failure():
             },
         },
     }
-    assert "the AI review did not run" in summary(result)
+    assert "the AI review did not run" in job_summary(result)
+    assert "the AI review did not run" not in summary(result)
 
 
 def test_website_can_be_a_list_of_sites():
