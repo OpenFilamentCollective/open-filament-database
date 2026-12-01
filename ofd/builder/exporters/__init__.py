@@ -4,6 +4,7 @@ Exporters for various output formats.
 
 from .api_exporter import export_api
 from .badge_exporter import export_badges
+from .credit_exporter import export_credit_kit
 from .csv_exporter import export_csv
 from .directory_listing_exporter import export_directory_listings
 from .gtin_index_exporter import export_gtin_index
@@ -33,4 +34,5 @@ __all__ = [
     "export_html",
     "export_directory_listings",
     "export_badges",
+    "export_credit_kit",
 ]

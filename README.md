@@ -65,19 +65,21 @@ For [Spoolman](https://github.com/Donkie/Spoolman) users there is a **[ready-mad
 
 ## 🙌 Crediting the project
 
-If you use OFD data in anything public (an app, a website, a slicer, a plugin, firmware, or a dataset), we ask that you:
+Using the Open Filament Database? Please credit it where the data is used, or in your website's footer, like:
 
-1. **Say where the data comes from**: a visible "Filament data from the [Open Filament Database](https://openfilamentdatabase.org/)" in your footer, credits/about page, or next to where the data shows up.
-2. **Point your users here to contribute**: for example "Missing or wrong filament? [Add it to the Open Filament Database](https://openfilamentdatabase.org/)."
-3. **Send fixes upstream** instead of only patching your own copy.
+> Filament data from [Open Filament Database](https://openfilamentdatabase.org)
 
-The MIT licence doesn't require the first three, but it's how the project keeps growing. Copy-paste snippets and the full details are in **[ATTRIBUTION.md](ATTRIBUTION.md)**. Projects that do this can [get listed under "Used by"](docs/used-by.md).
+Or use a badge:
+
+[![Filament data from Open Filament Database](docs/badges/ofd-badge-light.svg)](https://openfilamentdatabase.org)
+
+Badges, snippets, an iframe embed and downloads are in the **[credit kit](https://api.openfilamentdatabase.org/credit/)**. See [ATTRIBUTION.md](ATTRIBUTION.md) for details.
 
 ---
 
 ## 📚 More documentation
 
-- [Attribution guide](ATTRIBUTION.md) — how to credit OFD, with copy-paste snippets
+- [Attribution guide](ATTRIBUTION.md) — how to credit OFD, with badges and snippets ([credit kit](https://api.openfilamentdatabase.org/credit/))
 - [Getting listed under "Used by"](docs/used-by.md) — criteria and how to apply
 - [WebUI guide](docs/webui.md) — features, modes, configuration
 - [OrcaSlicer guide](docs/orcaslicer.md) — downloading and importing the generated filament presets
