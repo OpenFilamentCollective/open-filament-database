@@ -3,5 +3,8 @@
   "id": "silk_red_copper",
   "name": "Silk Red Copper",
   "color_hex": "#E74804",
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }

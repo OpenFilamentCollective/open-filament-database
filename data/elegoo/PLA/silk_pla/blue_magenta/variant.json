@@ -2,5 +2,8 @@
   "uuid": "d8a59398-9f1e-4252-89a2-5824f706a8f1",
   "id": "blue_magenta",
   "name": "Blue Magenta",
-  "color_hex": "#77398b"
+  "color_hex": "#77398b",
+  "traits": {
+    "silk": true
+  }
 }

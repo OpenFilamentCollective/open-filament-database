@@ -3,5 +3,8 @@
   "id": "sky_blue",
   "name": "Sky Blue",
   "color_hex": "#62A0EA",
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }
