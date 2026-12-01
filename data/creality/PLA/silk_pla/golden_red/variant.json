@@ -6,6 +6,7 @@
     "#F6C500",
     "#E03F26"
   ],
+  "discontinued": false,
   "traits": {
     "silk": true
   }
