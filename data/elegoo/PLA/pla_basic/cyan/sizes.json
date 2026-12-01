@@ -4,7 +4,7 @@
     "filament_weight": 1000,
     "diameter": 1.75,
     "spool_refill": false,
-    "empty_spool_weight": 250,
+    "empty_spool_weight": 153,
     "spool_core_diameter": 100,
     "gtin": "6932704920619",
     "article_number": "50.203.0753",
@@ -13,6 +13,18 @@
       {
         "store_id": "elegoo",
         "url": "https://eu.elegoo.com/products/pla-basic-filament-1-75mm-colored-1kg"
+      }
+    ]
+  },
+  {
+    "uuid": "a8ead71a-923c-4ee5-8ec7-8061215b85fa",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_material": "refill",
+    "purchase_links": [
+      {
+        "store_id": "elegoo",
+        "url": "https://eu.elegoo.com/products/pla-basic-filament-1-75mm-colored-1kg?variant=50531769254164"
       }
     ]
   }

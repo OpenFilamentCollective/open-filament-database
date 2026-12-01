@@ -1,0 +1,13 @@
+{
+  "uuid": "7a099658-6b73-4606-910b-a0c640e704a2",
+  "id": "gold_blue_dual",
+  "name": "Gold-Blue Dual",
+  "color_hex": [
+    "#B7A134",
+    "#077AC2"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

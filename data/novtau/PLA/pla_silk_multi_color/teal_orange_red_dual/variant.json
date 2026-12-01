@@ -1,0 +1,13 @@
+{
+  "uuid": "3cbba5d7-6fe0-456e-bb20-5671d80887c1",
+  "id": "teal_orange_red_dual",
+  "name": "Teal-Orange Red Dual",
+  "color_hex": [
+    "#0C7E83",
+    "#DA6C2F"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

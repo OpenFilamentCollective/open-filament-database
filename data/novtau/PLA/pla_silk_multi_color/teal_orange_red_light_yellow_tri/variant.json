@@ -1,0 +1,14 @@
+{
+  "uuid": "09bdc4fd-cc07-411e-8675-46bcf75db837",
+  "id": "teal_orange_red_light_yellow_tri",
+  "name": "Teal-Orange Red-Light Yellow Tri",
+  "color_hex": [
+    "#08A089",
+    "#DF5327",
+    "#EDE068"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

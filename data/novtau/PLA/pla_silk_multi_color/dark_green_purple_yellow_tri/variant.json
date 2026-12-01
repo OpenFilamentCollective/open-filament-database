@@ -1,0 +1,14 @@
+{
+  "uuid": "b1ab6cf2-9414-4e71-821e-084ead6bf935",
+  "id": "dark_green_purple_yellow_tri",
+  "name": "Dark Green-Purple-Yellow Tri",
+  "color_hex": [
+    "#196D51",
+    "#D2A12D",
+    "#592871"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

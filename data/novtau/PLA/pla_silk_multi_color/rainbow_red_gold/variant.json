@@ -1,0 +1,13 @@
+{
+  "uuid": "3483e42a-e54a-4f54-9549-9fcaa3e23f82",
+  "id": "rainbow_red_gold",
+  "name": "Rainbow Red-Gold",
+  "color_hex": [
+    "#D82911",
+    "#EFA342"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

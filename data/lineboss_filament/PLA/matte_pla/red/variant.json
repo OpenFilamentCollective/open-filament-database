@@ -1,0 +1,9 @@
+{
+  "uuid": "ded268ae-e7db-405d-b6ce-3e246f41306e",
+  "id": "red",
+  "name": "Red",
+  "color_hex": "#FF0220",
+  "traits": {
+    "matte": true
+  }
+}

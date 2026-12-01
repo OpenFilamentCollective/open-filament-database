@@ -1,0 +1,10 @@
+{
+  "uuid": "deea550b-22f1-4687-b0df-af8d4822f9c9",
+  "id": "traffic_red",
+  "name": "Traffic Red",
+  "color_hex": "#E8342B",
+  "traits": {
+    "abrasive": true,
+    "contains_glass_fiber": true
+  }
+}

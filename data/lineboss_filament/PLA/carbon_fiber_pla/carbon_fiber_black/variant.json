@@ -1,0 +1,10 @@
+{
+  "uuid": "1c349bed-2209-4189-ab83-598434742f20",
+  "id": "carbon_fiber_black",
+  "name": "Black",
+  "color_hex": "#353537",
+  "traits": {
+    "abrasive": true,
+    "contains_carbon_fiber": true
+  }
+}

@@ -6,6 +6,8 @@
     ],
     "filament_weight": 1000,
     "diameter": 1.75,
+    "container_material": "cardboard",
+    "empty_spool_weight": 153,
     "gtin": "6932704911785",
     "article_number": "50.203.0216",
     "purchase_links": [
@@ -19,6 +21,7 @@
     "uuid": "704b80f8-95f8-443f-9009-714b0ebad8fb",
     "filament_weight": 250,
     "diameter": 1.75,
+    "empty_spool_weight": 60,
     "purchase_links": [
       {
         "store_id": "elegoo",
@@ -30,10 +33,11 @@
     "uuid": "c118cdb4-a5a2-4451-af5c-3503aea7289c",
     "filament_weight": 3000,
     "diameter": 1.75,
+    "empty_spool_weight": 317,
     "purchase_links": [
       {
         "store_id": "elegoo",
-        "url": "https://eu.elegoo.com/products/orangestorm-giga-large-3kg-filament?variant=51052659147028"
+        "url": "https://eu.elegoo.com/products/orangestorm-giga-large-3kg-filament?variant=51251618251028"
       }
     ]
   }

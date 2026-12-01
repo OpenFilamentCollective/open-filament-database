@@ -1,0 +1,9 @@
+{
+  "uuid": "0019bab1-1feb-4f11-bfef-7fe8e3371cec",
+  "id": "translucent_mint",
+  "name": "Translucent Mint",
+  "color_hex": "#8DD8C4",
+  "traits": {
+    "translucent": true
+  }
+}

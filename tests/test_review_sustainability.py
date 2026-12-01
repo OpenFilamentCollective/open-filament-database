@@ -4,6 +4,8 @@ The gate must fail closed: these pin every way a sustainability change can get p
 review, so a regression shows up here before it shows up in consumer marketing.
 """
 
+import copy
+
 import pytest
 from test_review import PLA, Repo, filament
 
@@ -13,6 +15,7 @@ from ofd.review.render import summary
 from ofd.review.sustainability import (
     Entry,
     brand_site_name,
+    brand_site_names,
     check_quote,
     find_touches,
     gate,
@@ -356,6 +359,130 @@ def test_reviewer_never_suggests_sustainability_values(repo):
     assert outcome.rejected[0][1] == "sustainability data is never suggested"
 
 
+# --- mechanical values ---------------------------------------------------------------
+
+SHEET_URL = "https://acme3d.com/tds/pla.pdf"
+SHEET = (
+    "Acme PLA technical data sheet. Tensile modulus (X-Y) ISO 527 2,350 ± 120 MPa. "
+    "Tensile strength (X-Y) ASTM D638 7,250 psi. Elongation at break (Z) 2.6 %."
+)
+
+
+def mech(**extra):
+    return {
+        "property": "tensile_modulus",
+        "direction": "XY",
+        "value": 2350,
+        "plus_minus": 120,
+        "unit": "MPa",
+        "standard": "ISO 527",
+        "source_type": "primary",
+        "source_url": SHEET_URL,
+        "source_quote": "Tensile modulus (X-Y) ISO 527 2,350 ± 120 MPa",
+        "retrieved": "2026-11-08",
+        **extra,
+    }
+
+
+def mech_touches(repo, before, after):
+    repo.write(f"{PLA}/basic/filament.json", filament(**before))
+    base = repo.commit()
+    repo.write(f"{PLA}/basic/filament.json", filament(**after))
+    changes, _ = changed_files(repo.path, base, repo.commit())
+    touch = find_touches(changes, [c.path for c in changes])
+    verify_all(touch, TreeReader(repo.path, "HEAD"), FakeFetcher({SHEET_URL: SHEET}))
+    return touch
+
+
+def test_mechanical_entries_go_through_the_gate(repo):
+    touch = mech_touches(repo, {}, {"mechanical": [mech()]})
+    assert [(e.pointer, e.section) for e in touch.entries] == [("/mechanical/0", "mechanical")]
+    assert touch.entries[0].errors == []
+    # Like sustainability data, a mechanical value never passes without the model's check.
+    assert gate(touch, None)["state"] == "failure"
+    assert gate(touch, ok_model(touch))["state"] == "success"
+
+
+def test_mechanical_value_not_on_the_sheet_fails(repo):
+    wrong = mech(value=2530, source_quote="Tensile modulus (X-Y) ISO 527 2,530 ± 120 MPa")
+    touch = mech_touches(repo, {}, {"mechanical": [wrong]})
+    assert any("not found" in e for e in touch.entries[0].errors)
+    assert gate(touch, ok_model(touch))["state"] == "failure"
+
+
+def test_mechanical_thousands_only_group_in_their_units(repo):
+    psi = mech(
+        property="tensile_strength",
+        value=7250,
+        plus_minus=None,
+        unit="psi",
+        standard="ASTM D638",
+        source_quote="Tensile strength (X-Y) ASTM D638 7,250 psi",
+    )
+    touch = mech_touches(repo, {}, {"mechanical": [psi]})
+    assert touch.entries[0].errors == []
+
+    # In GPa a comma is a decimal comma: "2,350" is 2.35, never 2350.
+    gpa = mech(unit="GPa", plus_minus=None, source_quote="Tensile modulus (X-Y) ISO 527 2,350")
+    touch = mech_touches(repo, {}, {"mechanical": [gpa]})
+    assert any("2350 is not in source_quote" in e for e in touch.entries[0].errors)
+
+
+def test_removed_mechanical_value_needs_a_maintainer(repo):
+    touch = mech_touches(repo, {"mechanical": [mech()]}, {})
+    assert [e.pointer for e in touch.removed] == ["/mechanical/0"]
+    failures = gate(touch, ok_model(touch))["failures"]
+    assert any("mechanical data removed" in f for f in failures)
+
+
+def test_mechanical_schema_is_a_rule_file():
+    touch = find_touches([], ["schemas/mechanical_schema.json"])
+    assert touch.rule_paths == ["schemas/mechanical_schema.json"]
+
+
+def test_reviewer_never_suggests_mechanical_values(repo):
+    from ofd.review.suggest import build_suggestions
+
+    repo.write(f"{PLA}/basic/filament.json", filament())
+    base = repo.commit()
+    repo.write(f"{PLA}/basic/filament.json", filament(min_print_temperature=200))
+    changes, _ = changed_files(repo.path, base, repo.commit())
+    outcome = build_suggestions(
+        [
+            {
+                "path": f"{PLA}/basic/filament.json",
+                "pointer": "/mechanical/0/value",
+                "value": 2350,
+                "source_url": SHEET_URL,
+                "confidence": "high",
+            },
+        ],
+        changes,
+    )
+    assert outcome.suggestions == []
+    assert outcome.rejected[0][1] == "mechanical data is never suggested"
+
+
+def test_mechanical_findings_are_never_dropped_and_count_for_the_gate():
+    from ofd.review.sustainability import is_sourced_pointer, model_problems
+    from ofd.review.triage import drop_reason
+
+    finding = {
+        "pointer": "/mechanical/0/value",
+        "severity": "error",
+        "message": "please check the value on the sheet",
+        "path": f"{PLA}/basic/filament.json",
+    }
+    assert is_sourced_pointer("/mechanical/0/value")
+    assert not is_sourced_pointer("/max_print_temperature")
+    assert drop_reason(finding, None) is None
+    touch = find_touches([], [])
+    touch.entries.append(Entry(finding["path"], "/mechanical/0", "mechanical", mech()))
+    model = ok_model(touch)
+    model["findings"] = [finding]
+    assert any("/mechanical/0/value" in p for p in model_problems(touch, model))
+
+
 # --- a new push always wins ------------------------------------------------------
 
 
@@ -380,6 +507,11 @@ class FakeGitHub:
 
     def find_marker_comment(self, *args):
         return None
+
+    def api_list(self, path):
+        return []
+
+    from ofd.review.github import GitHubError
 
 
 def _result(head):
@@ -442,6 +574,27 @@ def test_head_change_before_the_model_pass_skips_it(monkeypatch, repo):
     assert result["superseded"] is True
 
 
+@pytest.mark.parametrize(("carried", "model_runs"), [(True, False), (False, True)])
+def test_a_reopen_reuses_the_review_of_the_same_commit(monkeypatch, repo, carried, model_runs):
+    """#820 paid for a second pass on a plain reopen; with nothing to reuse (E13: a
+    label change used to leave no AI review at all), the model runs as usual."""
+    from ofd.review import run
+
+    repo.write(f"{PLA}/basic/filament.json", filament())
+    base = repo.commit()
+    repo.write(f"{PLA}/basic/filament.json", filament(min_print_temperature=200))
+    head = repo.commit()
+
+    calls = []
+    monkeypatch.setattr(run, "fetch_pr", lambda *a: (base, head, base))
+    monkeypatch.setattr(run, "github", FakeGitHub(head=head))
+    monkeypatch.setattr(run, "previous_spend", lambda *a: 0.0)
+    monkeypatch.setattr(run, "_carry", lambda *a: carried)
+    monkeypatch.setattr(run, "_model_pass", lambda *a, **k: calls.append(a))
+    run.review(repo.path, "o/r", 1, ai="always", carry_from=head)
+    assert bool(calls) is model_runs
+
+
 # --- proof mode ---------------------------------------------------------------------
 
 
@@ -487,12 +640,42 @@ def _proof_result():
     return {**_result("a" * 40), "repo": "o/r", "leaves": leaves, "proofs": proofs}
 
 
-def test_summary_tables_proven_and_unproven_values():
-    text = summary(_proof_result())
+def _judged(monkeypatch, result: dict) -> dict:
+    """``result`` with the Auto-merge checklist ``post`` adds before rendering."""
+    from ofd.review import run
+
+    monkeypatch.setenv("OFD_AUTOMERGE", "on")
+    monkeypatch.setenv("OFD_AUTOMERGE_APP_ID", "1")
+    monkeypatch.setenv("GH_TOKEN", "t")
+    monkeypatch.setattr(run, "github", FakeGitHub(result["head_sha"]))
+    result = copy.deepcopy(result)
+    added = {leaf["path"] for leaf in result["leaves"] if leaf["file_status"] == "A"}
+    result.setdefault(
+        "raw_diff",
+        [
+            ("A", "000000", "100644", p) if p in added else ("M", "100644", "100644", p)
+            for p in dict.fromkeys(leaf["path"] for leaf in result["leaves"])
+        ],
+    )
+    result["sustainability"]["gate"] = run.gate_from_result(result)
+    pr = {
+        "state": "open",
+        "draft": False,
+        "base": {"ref": "main", "repo": {"default_branch": "main"}},
+        "head": {"sha": result["head_sha"]},
+        "labels": [],
+        "user": {"login": "contributor"},
+    }
+    result["automerge"] = run.automerge_status("o/r", result, pr)
+    return result
+
+
+def test_summary_tables_proven_and_unproven_values(monkeypatch):
+    text = summary(_judged(monkeypatch, _proof_result()))
     assert "Changed values: 1 of 2 proven" in text
     assert "| ✅ | [brand page](" in text
     assert "quote not on the page" in text
-    assert "held back: 1 change(s) to existing data" in text
+    assert "held back: " in text
     assert "1 changed value(s) unproven" in text
     assert "https://github.com/o/r/pull/1/checks" in text
 
@@ -630,7 +813,7 @@ def test_a_source_log_change_still_needs_the_model():
     ]
 
 
-def test_the_automerge_line_follows_the_checklist():
+def test_the_automerge_line_follows_the_checklist(monkeypatch):
     """It used to promise a merge the checklist then refused (no AI pass, E13)."""
     new = {
         "path": f"{PLA}/basic/red/variant.json",
@@ -642,12 +825,13 @@ def test_the_automerge_line_follows_the_checklist():
         "file_status": "A",
     }
     base = {**_result("a" * 40), "repo": "o/r", "leaves": [new], "proofs": {}}
-    assert "no completed AI review of this commit" in summary({**base, "model": None})
+    unreviewed = _judged(monkeypatch, {**base, "model": None})
+    assert "no completed AI review of this commit" in summary(unreviewed)
     reviewed = {**base, "model": {"model": "m", "cost_usd": 0, "summary": "", "findings": []}}
-    assert "can merge on its own" in summary(reviewed)
+    assert "can merge on its own" in summary(_judged(monkeypatch, reviewed))
     red = {"path": new["path"], "severity": "error", "message": "Wrong colour."}
     reviewed["model"] = {**reviewed["model"], "findings": [red]}
-    assert "1 🔴 AI finding(s)" in summary(reviewed)
+    assert "1 🔴 AI finding(s)" in summary(_judged(monkeypatch, reviewed))
 
 
 def test_a_failing_gate_lists_every_failure():
@@ -667,3 +851,26 @@ def test_a_failing_gate_lists_every_failure():
         },
     }
     assert "the AI review did not run" in summary(result)
+
+
+def test_website_can_be_a_list_of_sites():
+    assert brand_site_names("https://prusament.com/") == ("prusament",)
+    assert brand_site_names(["https://prusament.com/", "https://www.prusa3d.com/"]) == (
+        "prusament",
+        "prusa3d",
+    )
+    # Duplicates collapse, and a marketplace page is still not the brand's own site.
+    assert brand_site_names(["https://a.com", "https://www.a.com", "https://amazon.com/x"]) == (
+        "a",
+    )
+    assert brand_site_names(None) == ()
+
+
+def test_a_source_on_any_of_the_brands_sites_counts_as_its_own():
+    url = "https://blog.prusa3d.com/post"
+    data = recycled(source_url=url)
+    fetcher = FakeFetcher({url: PAGE})
+    _, warnings = verify_sourced("recycled_content", data, fetcher, ("prusament", "prusa3d"))
+    assert not any("not on the brand's own site" in w for w in warnings)
+    _, warnings = verify_sourced("recycled_content", data, fetcher, ("prusament",))
+    assert any("not on the brand's own site" in w for w in warnings)

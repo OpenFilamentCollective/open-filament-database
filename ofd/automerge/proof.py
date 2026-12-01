@@ -6,11 +6,11 @@ Nothing here trusts that: a proof counts only when this script fetches the page
 itself and finds it on the brand's own site, about this exact product, with the
 quote on it and the value in the quote, at the right end of any range.
 
-Only fields with a rule in ``RULES`` can be proven at all. Changes to anything else
-in an existing file (names, ids, colours, traits, density, purchase links,
-sustainability, removals, anything structural) need a maintainer, so a PR touching
-them never auto-merges. That table is deliberately the only way to widen which
-*changes* can merge unseen.
+Only fields with a rule in ``RULES`` can be proven, and a changed value of one of
+them must be (``PROVABLE``). Any other added or changed value in an existing file
+(names, colours, traits, density, purchase links...) is ``JUDGED``: it gets the same
+bar as new data. Identities (``IDENTITY``), removals and structural changes are
+``HUMAN``: a maintainer's call.
 
 New data has a lower bar: a whole new file, or a spool row appended to an existing
 list, is ``NEW``. It has nothing to contradict, so the validators and the AI review
@@ -23,10 +23,10 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
 from ofd.enrich import verify as rules
-from ofd.enrich.verify import normalize, number_in, quote_on_page, site_name
+from ofd.enrich.verify import as_sites, normalize, number_in, quote_on_page, site_name
 from ofd.review.gitdata import ChangedFile, TreeReader
 from ofd.review.jsonlines import escape
-from ofd.review.sustainability import brand_site_name
+from ofd.review.sustainability import brand_site_names
 
 # (file kind) -> {field: product anchor}. A field not listed here is never provable.
 RULES: dict[str, dict[str, str]] = {
@@ -54,6 +54,9 @@ RULES: dict[str, dict[str, str]] = {
 
 SHEETS = {"data_sheet_url", "safety_sheet_url"}
 
+# What other data, slicers and uuid continuity point at: never changed unseen.
+IDENTITY = {"id", "uuid", "slicer_ids"}
+
 # Brand-domain pages written by users, not the brand.
 UGC_SUBDOMAIN = re.compile(r"^(?:forum|forums|community|wiki|reviews?|answers|support-community)\.")
 # Wikis the brand itself writes (Polymaker's TD and hex tables live on its wiki).
@@ -63,7 +66,7 @@ MAX_QUOTE_GAP = 300
 
 _RANGE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:-|–|—|~|to)\s*(\d+(?:[.,]\d+)?)")
 
-PROVABLE, HUMAN, NEW = "provable", "human", "new"
+PROVABLE, JUDGED, HUMAN, NEW = "provable", "judged", "human", "new"
 
 
 @dataclass
@@ -188,12 +191,10 @@ def classify(leaf: Leaf) -> str:
     if leaf.file_status != "M" or leaf.op not in ("add", "modify"):
         return HUMAN
     parts = leaf.pointer.strip("/").split("/")
-    if leaf.kind == "sizes":
-        if len(parts) != 2 or not parts[0].isdigit():
-            return HUMAN
-    elif len(parts) != 1:
+    if IDENTITY & set(parts):
         return HUMAN
-    return PROVABLE if parts[-1] in RULES.get(leaf.kind, {}) else HUMAN
+    top_level = len(parts) == 2 and parts[0].isdigit() if leaf.kind == "sizes" else len(parts) == 1
+    return PROVABLE if top_level and parts[-1] in RULES.get(leaf.kind, {}) else JUDGED
 
 
 # --- product context ----------------------------------------------------------
@@ -203,11 +204,14 @@ def classify(leaf: Leaf) -> str:
 class Context:
     """What the base branch says about the product a leaf belongs to."""
 
-    brand_site: str | None
+    brand_site: tuple[str, ...]
     filament_name: str = ""
     sibling_filaments: list[str] = field(default_factory=list)
     variant_name: str = ""
     sibling_variants: list[str] = field(default_factory=list)
+
+    def __post_init__(self):
+        self.brand_site = as_sites(self.brand_site)
 
 
 def context_for(leaf: Leaf, base: TreeReader) -> Context:
@@ -228,7 +232,7 @@ def context_for(leaf: Leaf, base: TreeReader) -> Context:
         if p != f"{filament_dir}/filament.json"
     ]
     ctx = Context(
-        brand_site_name(brand_json.get("website") if isinstance(brand_json, dict) else None),
+        brand_site_names(brand_json.get("website") if isinstance(brand_json, dict) else None),
         str(filament.get("name", "")) if isinstance(filament, dict) else "",
         [s for s in siblings if s],
     )
@@ -268,7 +272,7 @@ def _on_brand_site(url: str, ctx: Context) -> str | None:
         return "the brand has no website on record"
     if UGC_SUBDOMAIN.match(host) and host not in OFFICIAL_WIKIS:
         return f"{host} is a user-written section of the site"
-    if site_name(host) != ctx.brand_site:
+    if site_name(host) not in ctx.brand_site:
         return f"{host} is not the brand's own site"
     return None
 

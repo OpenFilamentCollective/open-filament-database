@@ -1,0 +1,13 @@
+{
+  "uuid": "a41e8271-fdaa-4baa-b737-4da20e0d309e",
+  "id": "black_gold_dual",
+  "name": "Black-Gold Dual",
+  "color_hex": [
+    "#222428",
+    "#A6791F"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

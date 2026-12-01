@@ -1,0 +1,9 @@
+{
+  "uuid": "55fbff21-4aa1-4eae-bb72-be05c16d0daa",
+  "id": "pink",
+  "name": "Pink",
+  "color_hex": "#FF8FBD",
+  "traits": {
+    "matte": true
+  }
+}

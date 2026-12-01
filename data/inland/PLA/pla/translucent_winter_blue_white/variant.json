@@ -1,0 +1,13 @@
+{
+  "uuid": "2a34081c-8d7f-4edc-a9b5-90acb216ca29",
+  "id": "translucent_winter_blue_white",
+  "name": "Winter Translucent Blue White",
+  "color_hex": [
+    "#00FDFF",
+    "#FFFFFF"
+  ],
+  "discontinued": false,
+  "traits": {
+    "translucent": true
+  }
+}

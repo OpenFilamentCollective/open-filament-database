@@ -1,0 +1,15 @@
+{
+  "uuid": "f6671fc5-df26-431f-95a0-84c005b31535",
+  "id": "rainbow_cotton_candy",
+  "name": "Rainbow Cotton Candy",
+  "color_hex": [
+    "#EBAC83",
+    "#88BCDA",
+    "#A972B2",
+    "#E186A7"
+  ],
+  "traits": {
+    "matte": true,
+    "coextruded": true
+  }
+}

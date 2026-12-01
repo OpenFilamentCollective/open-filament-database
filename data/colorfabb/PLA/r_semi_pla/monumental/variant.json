@@ -4,6 +4,6 @@
   "name": "Monumental",
   "color_hex": "#9F9F9F",
   "traits": {
-    "industrially_compostable": true
+    "recycled": true
   }
 }

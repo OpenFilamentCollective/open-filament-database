@@ -1,0 +1,9 @@
+{
+  "uuid": "32ec869b-34bc-4b99-a95d-4b7509ae6113",
+  "id": "purple",
+  "name": "Purple",
+  "color_hex": "#A44AC6",
+  "traits": {
+    "matte": true
+  }
+}

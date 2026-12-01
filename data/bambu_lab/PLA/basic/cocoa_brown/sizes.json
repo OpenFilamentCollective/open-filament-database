@@ -13,5 +13,18 @@
         "url": "https://us.store.bambulab.com/collections/pla/products/pla-basic-filament?variant=43045598724232"
       }
     ]
+  },
+  {
+    "uuid": "dccf3220-799e-4408-8b98-c6e1c066e4d9",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "gtin": "6977252429108",
+    "article_number": "10802",
+    "purchase_links": [
+      {
+        "store_id": "3djake",
+        "url": "https://www.3djake.com/bambu-lab/pla-basic-cocoa-brown?sai=36238"
+      }
+    ]
   }
 ]

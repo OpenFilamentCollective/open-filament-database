@@ -1,0 +1,14 @@
+{
+  "uuid": "6d978321-bb24-4f55-882c-45b9c4db2019",
+  "id": "rainbow_dream",
+  "name": "Rainbow Dream",
+  "color_hex": [
+    "#7DE1D4",
+    "#C5678C",
+    "#E8DBA6"
+  ],
+  "traits": {
+    "matte": true,
+    "coextruded": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "uuid": "b0602c15-2574-43ed-bc6e-f7f975093931",
+  "id": "carter_yellow",
+  "name": "Carter Yellow",
+  "color_hex": "#F6BE0E",
+  "traits": {
+    "abrasive": true,
+    "contains_glass_fiber": true
+  }
+}

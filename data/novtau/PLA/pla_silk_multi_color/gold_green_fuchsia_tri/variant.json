@@ -1,0 +1,14 @@
+{
+  "uuid": "6d7720f9-5c82-4e5e-b044-953405161de4",
+  "id": "gold_green_fuchsia_tri",
+  "name": "Gold-Green-Fuchsia Tri",
+  "color_hex": [
+    "#B49F22",
+    "#107C1A",
+    "#DA2461"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

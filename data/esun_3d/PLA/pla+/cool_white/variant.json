@@ -4,6 +4,6 @@
   "name": "Cool White",
   "color_hex": "#EFEFEF",
   "traits": {
-    "industrially_compostable": true
+    "bio_based": true
   }
 }

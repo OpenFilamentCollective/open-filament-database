@@ -1,0 +1,13 @@
+{
+  "uuid": "1b6ac24b-46c6-4267-a785-d1349f8a6411",
+  "id": "purple_gold_dual",
+  "name": "Purple-Gold Dual",
+  "color_hex": [
+    "#C99A49",
+    "#642770"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

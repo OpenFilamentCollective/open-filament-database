@@ -19,6 +19,7 @@ _KEY_ORDER = {
         "name",
         "slug",
         "website",
+        "websites",
         "logo_name",
         "origin",
         "source",
@@ -55,6 +56,7 @@ _KEY_ORDER = {
         "enclosure",
         "discontinued",
         "sustainability",
+        "mechanical",
     ],
     "variant": [
         "id",

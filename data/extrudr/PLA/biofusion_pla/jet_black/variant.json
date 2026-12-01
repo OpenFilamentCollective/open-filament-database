@@ -7,6 +7,7 @@
     "ral": "9004"
   },
   "traits": {
-    "industrially_compostable": true
+    "recyclable": true,
+    "bio_based": true
   }
 }

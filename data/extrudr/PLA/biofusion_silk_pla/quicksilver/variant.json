@@ -8,6 +8,7 @@
   },
   "traits": {
     "silk": true,
-    "industrially_compostable": true
+    "recyclable": true,
+    "bio_based": true
   }
 }

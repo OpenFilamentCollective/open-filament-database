@@ -1,0 +1,14 @@
+{
+  "uuid": "3143c2a3-e1d6-4357-8381-1ae9db37c26d",
+  "id": "black_red_gold_tri",
+  "name": "Black-Red-Gold Tri",
+  "color_hex": [
+    "#222428",
+    "#A82215",
+    "#F3DB7E"
+  ],
+  "traits": {
+    "silk": true,
+    "coextruded": true
+  }
+}

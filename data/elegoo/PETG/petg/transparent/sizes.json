@@ -4,6 +4,8 @@
     "filament_weight": 1000,
     "diameter": 1.75,
     "spool_refill": false,
+    "container_material": "plastic",
+    "empty_spool_weight": 119,
     "article_number": "CA-EL-3D-PEB10",
     "discontinued": false,
     "purchase_links": [

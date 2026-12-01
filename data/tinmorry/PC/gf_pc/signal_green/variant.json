@@ -1,0 +1,10 @@
+{
+  "uuid": "bf699435-5868-492e-8014-3b33c9a0462b",
+  "id": "signal_green",
+  "name": "Signal Green",
+  "color_hex": "#0A863C",
+  "traits": {
+    "abrasive": true,
+    "contains_glass_fiber": true
+  }
+}

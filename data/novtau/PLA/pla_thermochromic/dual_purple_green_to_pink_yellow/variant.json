@@ -1,0 +1,15 @@
+{
+  "uuid": "cdcd7272-54fe-4cd6-9785-8f594aa4b3aa",
+  "id": "dual_purple_green_to_pink_yellow",
+  "name": "Dual Purple-Green to Pink-Yellow",
+  "color_hex": [
+    "#8548B8",
+    "#6EC468",
+    "#DE688D",
+    "#E9D66B"
+  ],
+  "traits": {
+    "temperature_color_change": true,
+    "coextruded": true
+  }
+}

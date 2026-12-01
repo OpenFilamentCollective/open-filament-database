@@ -1,0 +1,14 @@
+{
+  "uuid": "e31425fc-8b70-4aa2-a45a-8de7066d298f",
+  "id": "tri_red_yellow_blue",
+  "name": "Tri Red-Yellow-Blue",
+  "color_hex": [
+    "#E83523",
+    "#1E65D1",
+    "#E0C051"
+  ],
+  "traits": {
+    "matte": true,
+    "coextruded": true
+  }
+}

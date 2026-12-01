@@ -22,5 +22,19 @@
         "url": "https://www.3djake.com/esun/pla-red-7"
       }
     ]
+  },
+  {
+    "uuid": "9ebf8c6d-4da3-48e6-a793-b90f722a9353",
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_material": "refill",
+    "gtin": "6922572208391",
+    "article_number": "PLA+175R1R1",
+    "purchase_links": [
+      {
+        "store_id": "3djake",
+        "url": "https://www.3djake.com/esun/pla-red-7?sai=24502"
+      }
+    ]
   }
 ]

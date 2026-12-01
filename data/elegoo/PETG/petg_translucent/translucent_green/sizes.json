@@ -3,7 +3,8 @@
     "uuid": "eded0a46-5957-4b72-9763-aeb2ae6a1bfd",
     "filament_weight": 1000,
     "diameter": 1.75,
-    "empty_spool_weight": 250,
+    "container_material": "cardboard",
+    "empty_spool_weight": 153,
     "spool_core_diameter": 100,
     "discontinued": false,
     "purchase_links": [
