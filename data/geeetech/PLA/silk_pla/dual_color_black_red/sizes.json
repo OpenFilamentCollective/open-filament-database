@@ -7,6 +7,14 @@
     "filament_weight": 1000,
     "diameter": 1.75,
     "spool_refill": false,
-    "discontinued": false
+    "gtin": "6974994171258",
+    "article_number": "700-001-1570",
+    "discontinued": false,
+    "purchase_links": [
+      {
+        "store_id": "3djake",
+        "url": "https://www.3djake.com/geeetech/pla-silk-dual-blackred"
+      }
+    ]
   }
 ]
