@@ -4,5 +4,8 @@
   "color_hex": "#DFD253",
   "color_standards": {
     "ral": "RAL 1026"
+  },
+  "traits": {
+    "neon": true
   }
 }

@@ -1,5 +1,8 @@
 {
   "id": "neon_green",
   "name": "Neon green",
-  "color_hex": "#39F00B"
+  "color_hex": "#39F00B",
+  "traits": {
+    "neon": true
+  }
 }

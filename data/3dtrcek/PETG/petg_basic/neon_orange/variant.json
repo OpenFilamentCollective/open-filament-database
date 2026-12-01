@@ -1,5 +1,8 @@
 {
   "id": "neon_orange",
   "name": "Neon orange",
-  "color_hex": "#EF4C1D"
+  "color_hex": "#EF4C1D",
+  "traits": {
+    "neon": true
+  }
 }
