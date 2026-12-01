@@ -29,7 +29,7 @@ A maintainer checks it and adds the entry. If you'd rather open the pull request
 - **[Project name](https://example.com/)** — what it is, and what it uses OFD for, in one line.
 ```
 
-Keep it factual and under about 150 characters: no slogans, superlatives, or calls to action. SimplyPrint, which facilitates the project, is listed first; other projects follow in the order they were added.
+Keep it factual and under about 150 characters: no slogans, superlatives, or calls to action. SimplyPrint, which facilitates and maintains the project, is listed first; other projects follow in the order they were added.
 
 ## Staying on the list
 

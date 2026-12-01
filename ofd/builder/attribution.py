@@ -16,7 +16,7 @@ ATTRIBUTION_TEXT = (
 )
 ATTRIBUTION_GUIDE_URL = f"{REPO_URL}/blob/main/ATTRIBUTION.md"
 CONTRIBUTE_URL = HOMEPAGE_URL
-FACILITATED_BY = {"name": "SimplyPrint", "url": "https://simplyprint.io"}
+MAINTAINED_BY = {"name": "SimplyPrint", "url": "https://simplyprint.io"}
 
 
 def attribution_fields() -> dict:
@@ -28,7 +28,7 @@ def attribution_fields() -> dict:
             "guide": ATTRIBUTION_GUIDE_URL,
             "contribute": CONTRIBUTE_URL,
             "license_url": LICENSE_URL,
-            "facilitated_by": dict(FACILITATED_BY),
+            "maintained_by": dict(MAINTAINED_BY),
         },
     }
 
@@ -41,5 +41,5 @@ def attribution_meta_rows() -> list[tuple[str, str]]:
         ("attribution", ATTRIBUTION_TEXT),
         ("attribution_guide", ATTRIBUTION_GUIDE_URL),
         ("contribute_url", CONTRIBUTE_URL),
-        ("facilitated_by", f"{FACILITATED_BY['name']} ({FACILITATED_BY['url']})"),
+        ("maintained_by", f"{MAINTAINED_BY['name']} ({MAINTAINED_BY['url']})"),
     ]

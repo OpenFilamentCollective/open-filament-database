@@ -5,16 +5,18 @@
   <img src="docs/img/badges/filaments.svg">
   <img src="docs/img/badges/variants.svg">
   <img src="docs/img/badges/stores.svg">
-  <a href="https://simplyprint.io/"><img src="https://img.shields.io/badge/facilitated_by-SimplyPrint-blue"></a>
+  <a href="https://simplyprint.io/"><img src="https://img.shields.io/badge/facilitated_%26_maintained_by-SimplyPrint-blue"></a>
 </div>
 
 # Open Filament Database
 
-**The open, community-driven database of 3D-printing filaments, facilitated by [SimplyPrint](https://simplyprint.io/).**
+**The open, community-driven database of 3D-printing filaments, facilitated and maintained by [SimplyPrint](https://simplyprint.io/).**
 
 Filament data has always been scattered. Every slicer, print-farm tool, spool manager and NFC-tag project kept its own partial, hand-copied list; manufacturer specs lived in PDFs and shop pages; and the same mistake had to be fixed in a dozen places. The Open Filament Database puts it in one place: brands, materials, filament product lines, colour variants, spool sizes, specs, and the stores that sell them.
 
-OFD is facilitated by the SimplyPrint team and is the main driver behind the material database in the [SimplyPrint](https://simplyprint.io/) platform. We chose to open-source it and make it community-driven so that slicers, printer software, spool managers, NFC tag formats ([OpenPrintTag](https://specs.openprinttag.org/)) and anyone else can build on the same data, and every correction made by anyone benefits everyone. SimplyPrint hosts the cloud editor and API, maintains the tooling, and reviews contributions alongside community maintainers.
+OFD is facilitated and maintained by the SimplyPrint team, and it's the main driver behind the material database in the [SimplyPrint](https://simplyprint.io/) platform. We chose to open-source it and make it community-driven so that slicers, printer software, spool managers, NFC tag formats ([OpenPrintTag](https://specs.openprinttag.org/)) and anyone else can build on the same data, and every correction made by anyone benefits everyone.
+
+The SimplyPrint team does the work that keeps it running: we develop and host the cloud editor, the API and the validation tooling, keep contributing as easy as possible (no GitHub account needed), and review and audit every contribution before it's merged.
 
 The data is free to use under MIT. If you build on it, please [credit the project and point your users here to contribute](ATTRIBUTION.md); the more people add to it, the better it gets for everyone.
 

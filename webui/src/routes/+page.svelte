@@ -30,9 +30,8 @@
 	<header class="mb-10">
 		<h1 class="mb-2 text-3xl font-bold tracking-tight">Open Filament Database</h1>
 		<p class="text-lg text-muted-foreground">
-			A community-driven, open-source database of 3D printing filament information, hosted by the
-			<a href="https://github.com/OpenFilamentCollective" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">Open Filament Collective</a>,
-			currently facilitated by
+			A community-driven, open-source database of 3D printing filament information, facilitated and
+			maintained by
 			<a href="https://simplyprint.io" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">SimplyPrint</a>.
 			Anyone can contribute &mdash; whether you're a hobbyist, print farm, or brand.
 		</p>

@@ -18,7 +18,7 @@ All badges, snippets, an iframe embed and downloads are in the **[credit kit](ht
 
 ## Why we ask
 
-OFD is free to use under the [MIT licence](LICENSE), and it's facilitated by [SimplyPrint](https://simplyprint.io/). It only grows when people who use the data also help add to it. A visible credit is how your users find the database and fix what's missing, and every fix makes the data better for you and everyone else.
+OFD is free to use under the [MIT licence](LICENSE), and it's facilitated and maintained by [SimplyPrint](https://simplyprint.io/). It only grows when people who use the data also help add to it. A visible credit is how your users find the database and fix what's missing, and every fix makes the data better for you and everyone else.
 
 If you can, also invite your users to contribute, for example: "Missing or wrong filament? [Add it to the Open Filament Database](https://openfilamentdatabase.org)." And if you correct data in your own copy, please send the fix back.
 
