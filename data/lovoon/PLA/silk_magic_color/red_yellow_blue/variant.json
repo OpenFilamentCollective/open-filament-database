@@ -7,5 +7,8 @@
     "#FFF700",
     "#2B00FF"
   ],
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }

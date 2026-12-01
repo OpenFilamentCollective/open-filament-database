@@ -3,5 +3,8 @@
   "id": "silk_blue_green",
   "name": "Blue Green",
   "color_hex": "#379CA6",
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }

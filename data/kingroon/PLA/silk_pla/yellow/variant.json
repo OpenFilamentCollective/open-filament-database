@@ -3,5 +3,8 @@
   "id": "yellow",
   "name": "Yellow",
   "color_hex": "#ECF014",
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }
