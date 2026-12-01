@@ -22,12 +22,22 @@ interface SpoolIdentity {
 const trimmed = (value: unknown): string | null =>
 	typeof value === 'string' && value.trim() ? value.trim() : null;
 
+/**
+ * A gtin/ean value for comparison. GTIN-12 (UPC-A), GTIN-13 and GTIN-14 spellings of one
+ * code differ only in leading zeros, so all-digit codes are compared without them.
+ */
+function barcode(value: unknown): string | null {
+	const code = trimmed(value);
+	if (code !== null && /^\d+$/.test(code)) return code.replace(/^0+/, '') || '0';
+	return code;
+}
+
 function identityOf(spool: Spool): SpoolIdentity {
 	return {
 		base: JSON.stringify([spool.filament_weight ?? null, spool.diameter ?? null]),
 		refill: spool.spool_refill === true || spool.container_material === 'refill',
 		barcodes: new Set(
-			[spool.gtin, spool.ean].map(trimmed).filter((code): code is string => code !== null)
+			[spool.gtin, spool.ean].map(barcode).filter((code): code is string => code !== null)
 		),
 		article: trimmed(spool.article_number)
 	};
