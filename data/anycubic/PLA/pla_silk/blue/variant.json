@@ -4,6 +4,7 @@
   "name": "Blue",
   "color_hex": "#0067B9",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

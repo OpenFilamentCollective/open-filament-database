@@ -4,6 +4,7 @@
   "name": "Pink",
   "color_hex": "#FCAFC0",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

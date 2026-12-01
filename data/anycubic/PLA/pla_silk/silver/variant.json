@@ -4,6 +4,7 @@
   "name": "Silver",
   "color_hex": "#8D9093",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

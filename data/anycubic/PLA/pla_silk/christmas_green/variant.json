@@ -4,6 +4,7 @@
   "name": "Christmas Green",
   "color_hex": "#008755",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }

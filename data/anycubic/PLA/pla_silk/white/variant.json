@@ -4,6 +4,7 @@
   "name": "White",
   "color_hex": "#E9E9E7",
   "traits": {
+    "silk": true,
     "bio_based": true
   }
 }
