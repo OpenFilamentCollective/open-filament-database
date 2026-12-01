@@ -49,7 +49,8 @@
 	import {
 		unmanagedSizeFields,
 		unmanagedLinkFields,
-		restoreSizeFields
+		restoreSizeFields,
+		restoreLinkFields
 	} from '$lib/utils/sizePassthrough';
 	import type { SchemaFormConfig } from './schemaFormTypes';
 	import { formDrafts } from '$lib/stores/formDrafts';
@@ -526,7 +527,11 @@
 	}
 
 	// Spool rows that add nothing over an earlier row (#453).
-	let redundantSizes = $derived(findRedundantSizes(sizes.map((s) => s.value)));
+	// The set-aside fields (ean, identifiers, container dimensions…) count too: a row
+	// whose only difference is one of them is not a duplicate and must not be dropped.
+	let redundantSizes = $derived(
+		findRedundantSizes(sizes.map((s) => ({ ...(s.extra ?? {}), ...s.value })))
+	);
 
 	/** Drop every row that duplicates an earlier one, keeping the more detailed row. */
 	function fixRedundantSizes() {
@@ -737,7 +742,7 @@
 			const validLinks = s.value.purchase_links
 				.filter((pl) => pl.value.store_id && pl.value.url)
 				.map((pl) => ({
-					...$state.snapshot(pl.extra),
+					...restoreLinkFields($state.snapshot(pl.extra), s.value.container_material),
 					store_id: pl.value.store_id,
 					url: pl.value.url
 				}));

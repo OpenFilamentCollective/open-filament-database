@@ -91,8 +91,10 @@ function mergeIdentity(
  * Pair the rewritten spools with the committed ones and carry identity across. A spool
  * that still has its uuid keeps the committed spool with that uuid; the rest pair with
  * the remaining committed spools by `pairSpools` (the rule `pair_sizes` in ofd/merge.py
- * uses), one-to-one, so two spools can never end up with the same uuid. A spool with no
- * partner is left for CI to assign.
+ * uses), one-to-one, so two spools can never end up with the same uuid. This is the same
+ * spool being edited, so a spool whose barcode, article number or refill flag was changed
+ * still keeps its identity: anything left pairs by (weight, diameter), in order. A spool
+ * with no partner is left for CI to assign.
  */
 function mergeSizesIdentity(incoming: unknown[], existing: unknown[]): unknown[] {
 	const committed = existing.filter(isPlainObject);
@@ -121,11 +123,28 @@ function mergeSizesIdentity(incoming: unknown[], existing: unknown[]): unknown[]
 		free.map((k) => committed[k]),
 		{ reuse: false }
 	);
+	const unpaired: number[] = [];
 	partners.forEach((p, n) => {
-		if (p === -1) return;
+		if (p === -1) {
+			unpaired.push(loose[n]);
+			return;
+		}
+		taken.add(free[p]);
 		const i = loose[n];
 		result[i] = mergeIdentity(incoming[i] as Record<string, unknown>, committed[free[p]]);
 	});
+
+	// An edited spool: same weight and diameter, but its barcode, article number or refill
+	// flag changed, so `pairSpools` turned it down.
+	const size = (s: Record<string, unknown>) =>
+		JSON.stringify([s.filament_weight ?? null, s.diameter ?? null]);
+	for (const i of unpaired) {
+		const entry = incoming[i] as Record<string, unknown>;
+		const j = committed.findIndex((c, k) => !taken.has(k) && size(c) === size(entry));
+		if (j === -1) continue;
+		taken.add(j);
+		result[i] = mergeIdentity(entry, committed[j]);
+	}
 	return result;
 }
 

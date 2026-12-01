@@ -77,3 +77,9 @@ export function restoreSizeFields(
 	}
 	return restored;
 }
+
+/**
+ * The set-aside fields to write back onto a submitted purchase link. A link can carry its
+ * own deprecated `spool_refill` (local data isn't migrated), so it gets the same rule.
+ */
+export const restoreLinkFields = restoreSizeFields;

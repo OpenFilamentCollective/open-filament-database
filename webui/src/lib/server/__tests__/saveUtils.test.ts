@@ -394,6 +394,14 @@ describe('saveUtils', () => {
 			expect(result.map((s) => s.uuid)).toEqual(['uuid-refill', 'uuid-regular']);
 		});
 
+		it('keeps the identity of a spool whose GTIN was edited', () => {
+			const result = preserveCanonicalFields<Record<string, unknown>[]>(
+				[{ filament_weight: 1000, diameter: 1.75, gtin: '222' }],
+				[{ uuid: 'uuid-a', filament_weight: 1000, diameter: 1.75, gtin: '111' }]
+			);
+			expect(result[0].uuid).toBe('uuid-a');
+		});
+
 		it('matches a spool that kept its uuid before pairing the rest', () => {
 			const result = preserveCanonicalFields<Record<string, unknown>[]>(
 				[
