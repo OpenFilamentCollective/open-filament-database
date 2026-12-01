@@ -12,11 +12,13 @@
     ]
   },
   {
+    "uuid": "c3d17d31-8f88-48a6-8656-32512df6c7be",
     "filament_weight": 750,
     "diameter": 1.75,
     "discontinued": false
   },
   {
+    "uuid": "95a71619-34bf-47ea-9a63-a980b0584518",
     "filament_weight": 500,
     "diameter": 1.75,
     "discontinued": false
