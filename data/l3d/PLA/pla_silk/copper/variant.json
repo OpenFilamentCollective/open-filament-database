@@ -2,5 +2,8 @@
   "uuid": "b44448ab-4b88-43af-a849-3a42fe328a61",
   "id": "copper",
   "name": "Copper",
-  "color_hex": "#800000"
+  "color_hex": "#800000",
+  "traits": {
+    "silk": true
+  }
 }
