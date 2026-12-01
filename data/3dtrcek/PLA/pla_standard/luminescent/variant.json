@@ -1,0 +1,8 @@
+{
+  "id": "luminescent",
+  "name": "Luminescent",
+  "color_hex": "#EFE2CC",
+  "traits": {
+    "glow": true
+  }
+}

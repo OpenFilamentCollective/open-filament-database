@@ -1,0 +1,9 @@
+{
+  "id": "transparent_glitter",
+  "name": "Transparent glitter",
+  "color_hex": "#B1AD91",
+  "traits": {
+    "transparent": true,
+    "glitter": true
+  }
+}

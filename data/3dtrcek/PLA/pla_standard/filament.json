@@ -1,0 +1,10 @@
+{
+  "id": "pla_standard",
+  "name": "PLA Standard",
+  "diameter_tolerance": 0.03,
+  "density": 1.24,
+  "min_print_temperature": 195,
+  "max_print_temperature": 225,
+  "min_bed_temperature": 40,
+  "max_bed_temperature": 60
+}

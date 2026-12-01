@@ -1,0 +1,26 @@
+[
+  {
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "gtin": "3830067440474"
+  },
+  {
+    "filament_weight": 2400,
+    "diameter": 1.75,
+    "gtin": "3830067442379"
+  },
+  {
+    "filament_weight": 5000,
+    "diameter": 1.75
+  },
+  {
+    "filament_weight": 1000,
+    "diameter": 2.85,
+    "gtin": "3830067443048"
+  },
+  {
+    "filament_weight": 2400,
+    "diameter": 2.85,
+    "gtin": "3830067443055"
+  }
+]

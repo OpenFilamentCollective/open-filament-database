@@ -1,0 +1,8 @@
+{
+  "id": "grey_glitter",
+  "name": "Grey glitter",
+  "color_hex": "#757672",
+  "traits": {
+    "glitter": true
+  }
+}

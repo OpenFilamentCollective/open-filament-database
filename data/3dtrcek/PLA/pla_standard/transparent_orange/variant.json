@@ -1,0 +1,8 @@
+{
+  "id": "transparent_orange",
+  "name": "Transparent orange",
+  "color_hex": "#F55F4B",
+  "traits": {
+    "transparent": true
+  }
+}

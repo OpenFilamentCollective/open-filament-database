@@ -1,0 +1,8 @@
+{
+  "id": "transparent_green",
+  "name": "Transparent green",
+  "color_hex": "#729659",
+  "traits": {
+    "transparent": true
+  }
+}
