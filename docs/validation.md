@@ -84,6 +84,8 @@ The JSON schemas accept an empty string or a valid UUIDv4 for `uuid`; any other 
 ### Moved / former UUIDs (`moved_from`)
 An entity that supersedes another (after a merge or move) records the retired UUID(s) in an optional `moved_from` array, so old references still resolve. `ofd uuid find <old-uuid>` follows these redirects, and `ofd uuid check` validates them alongside `uuid`: each `moved_from` entry must be a well-formed UUIDv4, must not point at its own owner, must not collide with any live `uuid`, and must be claimed by only one entity. These checks run regardless of `--allow-missing-uuids`. The build additionally emits `api/v1/uuid-index.json`, a flat `{old_uuid: current_uuid}` redirect map for downstream consumers. You never author `moved_from` by hand — the `merge_data` / `deduplicate_data` scripts populate it when they delete a merged-away entity.
 
+When those scripts merge two variants, each spool of the merged-away variant is paired with the spool it describes in the survivor: same weight and diameter, both refills or neither, and no conflicting GTIN/EAN or article number. A shared barcode, then a shared article number, decides between several candidates. The paired spool's data fills the gaps in its partner (existing values win) and its UUID goes into that partner's `moved_from`. A spool with no counterpart, such as a refill next to a regular spool, is added to the survivor with its own UUID. The pairing lives in `pair_sizes` in `ofd/merge.py`.
+
 ## Sorting Your Data
 Before submitting your changes, you should sort all JSON files to ensure consistency across the database. This makes it easier to review changes and maintain the codebase.
 

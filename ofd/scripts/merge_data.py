@@ -8,7 +8,10 @@ data from multiple sources.
 
 Merge strategy:
 - JSON dicts: existing values win; new data only fills missing/empty fields.
-- sizes.json arrays: deduplicated by (filament_weight, diameter).
+- sizes.json arrays: each source spool is paired with the target spool it
+  describes (same weight, diameter and refill-ness, no conflicting GTIN/EAN or
+  article number; see ofd.merge.pair_sizes). A paired spool fills gaps in its
+  partner; an unpaired one is appended with its own UUID.
 - Non-JSON files (logos, etc.): copied only if missing in the target.
 
 Safety:
@@ -33,7 +36,7 @@ import shutil
 from pathlib import Path
 
 from ofd.base import BaseScript, ScriptResult, register_script
-from ofd.merge import merge_has_errors, merge_trees, paths_overlap
+from ofd.merge import SizePair, merge_has_errors, merge_trees, paths_overlap
 from ofd.uuids import record_moved_from
 from ofd.validation import ValidationOrchestrator
 
@@ -89,8 +92,9 @@ class MergeDataScript(BaseScript):
         if dry_run:
             self.log("=== DRY RUN ===\n")
 
-        # Perform merge
-        actions = merge_trees(target, source, dry_run=dry_run)
+        # Perform merge, keeping the spool pairing for record_moved_from below
+        size_pairs: dict[Path, list[SizePair]] = {}
+        actions = merge_trees(target, source, dry_run=dry_run, size_pairs=size_pairs)
 
         for action in actions:
             self.log(f"  {action}")
@@ -139,7 +143,7 @@ class MergeDataScript(BaseScript):
             else:
                 # Preserve the source's canonical UUIDs so old references still
                 # resolve to the surviving target (see ofd.uuids.record_moved_from).
-                recorded = record_moved_from(target, source)
+                recorded = record_moved_from(target, source, size_pairs=size_pairs)
                 if recorded:
                     self.log(
                         f"Recorded {len(recorded)} former UUID(s) into {target.name} moved_from"

@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+from ofd.merge import merge_trees
 from ofd.uuids import (
     Entity,
     build_redirect_map,
@@ -170,14 +171,13 @@ def test_record_moved_from_skips_identical_identity(tmp_path):
     assert "moved_from" not in _read(target / "brand.json")
 
 
-def test_size_pairing_uses_shared_merge_key():
-    # record_moved_from must pair spools with the same key merge_sizes dedupes on,
-    # so both paths import the single-sourced helper from ofd.merge.
+def test_size_pairing_uses_shared_merge_rule():
+    # record_moved_from must pair spools the way merge_sizes does, so both paths use
+    # the single-sourced pairing from ofd.merge.
     from ofd import merge as merge_module
     from ofd import uuids as uuids_module
 
-    assert uuids_module.size_dedupe_key is merge_module.size_dedupe_key
-    assert merge_module.size_dedupe_key({"filament_weight": 1000, "diameter": 1.75}) == (1000, 1.75)
+    assert uuids_module.pair_sizes is merge_module.pair_sizes
 
 
 def test_record_moved_from_pairs_sizes_by_key(tmp_path):
@@ -200,6 +200,106 @@ def test_record_moved_from_pairs_sizes_by_key(tmp_path):
     assert recorded == [U1]
     sizes = _read(target / "sizes.json")
     assert sizes[0]["moved_from"] == [U1]
+
+
+def _spool(uuid: str, **fields) -> dict:
+    return {"uuid": uuid, "filament_weight": 1000, "diameter": 1.75, **fields}
+
+
+def _merge_then_record(target: Path, source: Path) -> list[str]:
+    """What merge_data / deduplicate_data do: merge, then record with the merge's pairing."""
+    size_pairs: dict = {}
+    merge_trees(target, source, size_pairs=size_pairs)
+    return record_moved_from(target, source, size_pairs=size_pairs)
+
+
+def test_record_moved_from_never_pairs_a_refill_with_a_spool(tmp_path):
+    target = tmp_path / "target"
+    source = tmp_path / "source"
+    _write(target / "sizes.json", [_spool(U3)])
+    _write(source / "sizes.json", [_spool(U1, container_material="refill"), _spool(U2)])
+
+    assert record_moved_from(target, source) == [U2]
+    assert _read(target / "sizes.json")[0]["moved_from"] == [U2]
+
+
+def test_record_moved_from_after_merge_redirects_only_merged_spools(tmp_path):
+    # The unpaired refill is appended with its own uuid, so it must stay live and never
+    # become a redirect too (that would collide with the live uuid).
+    target = tmp_path / "target"
+    source = tmp_path / "source"
+    _write(target / "sizes.json", [_spool(U3)])
+    _write(
+        source / "sizes.json",
+        [_spool(U1, spool_refill=True, ean="5905991403760"), _spool(U2, ean="5903175652225")],
+    )
+
+    assert _merge_then_record(target, source) == [U2]
+    sizes = _read(target / "sizes.json")
+    assert [s["uuid"] for s in sizes] == [U3, U1]
+    assert sizes[0]["moved_from"] == [U2]
+    assert sizes[0]["ean"] == "5903175652225"
+    assert "moved_from" not in sizes[1]
+
+
+def test_record_moved_from_uses_the_merge_pairing_not_a_fresh_one(tmp_path):
+    # Both source spools pair with the one bare target spool (pass 4). The merge fills
+    # its gtin from the first; the second (gtin 222) no longer fits, so it is appended
+    # with its own uuid, and only U1 is redirected.
+    target = tmp_path / "target"
+    source = tmp_path / "source"
+    _write(target / "sizes.json", [_spool(U3)])
+    _write(source / "sizes.json", [_spool(U1, gtin="111"), _spool(U2, gtin="222")])
+
+    assert _merge_then_record(target, source) == [U1]
+    assert _read(target / "sizes.json") == [
+        _spool(U3, gtin="111", moved_from=[U1]),
+        _spool(U2, gtin="222"),
+    ]
+
+
+def test_record_moved_from_is_stable_when_the_merge_already_ran(tmp_path):
+    # merge_data without --delete-source, then again with it: the second merge sees the
+    # appended copy and must still leave its uuid live.
+    target = tmp_path / "target"
+    source = tmp_path / "source"
+    _write(target / "sizes.json", [_spool(U3)])
+    _write(
+        source / "sizes.json",
+        [_spool(U1, spool_refill=True, ean="5905991403760"), _spool(U2, ean="5903175652225")],
+    )
+    merge_trees(target, source)
+
+    assert _merge_then_record(target, source) == [U2]
+    sizes = _read(target / "sizes.json")
+    assert [s["uuid"] for s in sizes] == [U3, U1]
+    assert sizes[0]["moved_from"] == [U2]
+    assert "moved_from" not in sizes[1]
+
+
+def test_record_moved_from_skips_a_source_spool_still_live_elsewhere(tmp_path):
+    target = tmp_path / "target"
+    source = tmp_path / "source"
+    _write(target / "sizes.json", [_spool(U3), _spool(U1)])
+    _write(source / "sizes.json", [_spool(U1)])
+
+    # Even when the recorded pairing points at another spool, the live copy keeps U1.
+    pairs = {Path("sizes.json"): [(0, 0)]}
+    assert record_moved_from(target, source, size_pairs=pairs) == []
+    # Without a recorded pairing the copy is left out too.
+    assert record_moved_from(target, source) == []
+    assert all("moved_from" not in s for s in _read(target / "sizes.json"))
+
+
+def test_record_moved_from_copied_sizes_file_records_nothing(tmp_path):
+    target = tmp_path / "target"
+    source = tmp_path / "source"
+    _write(target / "variant.json", {"uuid": U3})
+    _write(source / "variant.json", {"uuid": U4})
+    _write(source / "sizes.json", [_spool(U1), _spool(U2)])
+
+    assert _merge_then_record(target, source) == [U4]
+    assert [s["uuid"] for s in _read(target / "sizes.json")] == [U1, U2]
 
 
 def test_record_moved_from_roundtrips_through_iter_entities(tmp_path):
