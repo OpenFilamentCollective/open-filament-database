@@ -326,7 +326,10 @@ export async function pushRevision(opts: {
 	// maintainer's PR) are carried over as they are on the branch, so a push can't revert
 	// them. A logo rides along only while its entity is still part of the submission.
 	const entityOps = new Map<string, string>(changes.map((c: any) => [c.entity?.path, c.operation]));
-	const headTree = await getRecursiveTree(token, owner, repo, headTreeSha);
+	const [headTree, mainTree] = await Promise.all([
+		getRecursiveTree(token, owner, repo, headTreeSha),
+		getRecursiveTree(token, owner, repo, mainTreeSha)
+	]);
 	const items = new Map<string, TreeItem>();
 	const carry = (path: string, removed: boolean) => {
 		const entity = repoPathToEntityPath(path);
@@ -336,7 +339,11 @@ export async function pushRevision(opts: {
 			if (!op || op === 'delete') return;
 		}
 		const entry = headTree.get(path);
-		if (removed || !entry) items.set(path, { path, sha: null });
+		if (removed || !entry) {
+			// The tree is built on main's: deleting a path main doesn't have (main removed or
+			// renamed it too) is refused by GitHub, and there is nothing to delete anyway.
+			if (mainTree.has(path)) items.set(path, { path, sha: null });
+		}
 		else items.set(path, { path, sha: entry.sha, mode: entry.mode, type: 'blob' });
 	};
 	for (const f of files) {

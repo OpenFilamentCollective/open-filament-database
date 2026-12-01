@@ -19,7 +19,7 @@ import {
 	type AppliedBy,
 	type PrFeedback
 } from '$lib/server/feedback';
-import { setOutcome, type PrOutcome, type PrOutcomeKind } from '$lib/server/prOutcomes';
+import { getOutcome, setOutcome, type PrOutcome, type PrOutcomeKind } from '$lib/server/prOutcomes';
 import { getEmailByUuidFromDb, updateStatus } from '$lib/server/submissionStore';
 import { sendClosedEmail, sendRejectedEmail, sendReturnedEmail } from '$lib/server/email';
 import { sendWebhook } from '$lib/server/webhooks';
@@ -136,16 +136,55 @@ export async function handleWebEditorClose(
 			);
 		}
 
+		// A "Reject…" comment from before the PR was last reopened belonged to the earlier
+		// close, which the reopen took back: it doesn't decide this one.
+		let rejectComment = feedback?.rejectComment ?? null;
+		const previous = await getOutcome(pr.number).catch(() => undefined);
+		if (
+			rejectComment &&
+			previous?.outcome === 'open' &&
+			Date.parse(rejectComment.createdAt) < Date.parse(previous.updatedAt)
+		) {
+			rejectComment = null;
+		}
+
 		const { outcome, reason } = classifyClose({
 			prAuthor: pr.author,
 			prAuthorIsBot: pr.authorIsBot,
 			closedBy: closedBy.login,
 			closedByIsBot: closedBy.isBot,
-			feedback: feedback ?? { items: [], rejectComment: null }
+			feedback: { items: feedback?.items ?? [], rejectComment }
 		});
 		const items = feedback?.items ?? [];
 		const email = uuid ? await getEmailByUuidFromDb(uuid).catch(() => undefined) : undefined;
 		const fixUrl = webuiUrl() ? submissionUrl(pr.number) : undefined;
+
+		// The contributor's email goes first, so the sticky comment and the record say whether
+		// it actually went out.
+		let emailed = false;
+		if (email) {
+			const send =
+				outcome === 'returned'
+					? sendReturnedEmail(email, pr.number, pr.html_url, items, fixUrl)
+					: outcome === 'rejected'
+						? sendRejectedEmail(email, pr.number, pr.html_url, reason, fixUrl)
+						: sendClosedEmail(email, pr.number, pr.html_url, fixUrl);
+			emailed = await send.then(
+				() => true,
+				(err: any) => {
+					console.error(`[Close] Email for #${pr.number} failed:`, err?.message ?? err);
+					return false;
+				}
+			);
+			// A returned submission still gets comment emails (commentNotifications.ts); this
+			// email already listed these items, so those only name what comes after.
+			const newest = newestAt(items);
+			if (emailed && outcome === 'returned' && newest) {
+				await markNotified(pr.number, newest).catch((err: any) =>
+					console.error(`[Close] Could not record the email for #${pr.number}:`, err?.message ?? err)
+				);
+			}
+		}
 
 		// A returned fork PR is told through the sticky @mention comment, so it only counts as
 		// notified once that comment is actually posted.
@@ -163,7 +202,7 @@ export async function handleWebEditorClose(
 					itemCount: items.filter((item) => !item.applied).length,
 					applied: items.flatMap((item) => (item.applied ? [item.applied] : [])),
 					prNumber: pr.number,
-					emailed: kind === 'bot' && !!email
+					emailed: kind === 'bot' && emailed
 				})
 			)
 				.then(() => true)
@@ -174,7 +213,7 @@ export async function handleWebEditorClose(
 		}
 
 		let notified: PrOutcome['notified'] = 'none';
-		if (kind === 'bot' && email) notified = 'email';
+		if (kind === 'bot' && emailed) notified = 'email';
 		else if (kind === 'fork' && mentioned) notified = 'mention';
 
 		const record = await setOutcome({
@@ -201,30 +240,6 @@ export async function handleWebEditorClose(
 				});
 			} else {
 				sendWebhook({ event: 'closed', uuid, prNumber: pr.number, timestamp, reason });
-			}
-		}
-
-		if (email) {
-			const send =
-				outcome === 'returned'
-					? sendReturnedEmail(email, pr.number, pr.html_url, items, fixUrl)
-					: outcome === 'rejected'
-						? sendRejectedEmail(email, pr.number, pr.html_url, reason, fixUrl)
-						: sendClosedEmail(email, pr.number, pr.html_url, fixUrl);
-			const sent = await send.then(
-				() => true,
-				(err: any) => {
-					console.error(`[Close] Email for #${pr.number} failed:`, err?.message ?? err);
-					return false;
-				}
-			);
-			// A returned submission still gets comment emails (commentNotifications.ts); this
-			// email already listed these items, so those only name what comes after.
-			const newest = newestAt(items);
-			if (sent && outcome === 'returned' && newest) {
-				await markNotified(pr.number, newest).catch((err: any) =>
-					console.error(`[Close] Could not record the email for #${pr.number}:`, err?.message ?? err)
-				);
 			}
 		}
 

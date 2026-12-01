@@ -607,20 +607,24 @@
 			return { success: false, message: result.error || 'Failed to submit the revision' };
 		}
 
-		// The submitted overlay now holds the revised set under the PR it went to.
-		for (const entry of Object.values($submittedStore.entries)) {
-			if (entry.prNumber === revision.prNumber || entry.prNumber === result.prNumber) {
-				submittedStore.remove(entry.uuid);
-			}
-		}
 		const uuid = result.uuid || crypto.randomUUID();
-		submittedStore.archive({
-			uuid,
-			prUrl: result.prUrl || '',
-			prNumber: result.prNumber || 0,
-			changes: exportData.changes
-		});
-		userPrefs.addSubmission(uuid, result.prUrl || '', result.prNumber || 0);
+		// Only the contributor's own submissions belong in their submitted list and overlay;
+		// a maintainer fixing someone else's PR shouldn't see it as theirs.
+		if (revision.as === 'submitter') {
+			// The submitted overlay now holds the revised set under the PR it went to.
+			for (const entry of Object.values($submittedStore.entries)) {
+				if (entry.prNumber === revision.prNumber || entry.prNumber === result.prNumber) {
+					submittedStore.remove(entry.uuid);
+				}
+			}
+			submittedStore.archive({
+				uuid,
+				prUrl: result.prUrl || '',
+				prNumber: result.prNumber || 0,
+				changes: exportData.changes
+			});
+			userPrefs.addSubmission(uuid, result.prUrl || '', result.prNumber || 0);
+		}
 		// So the items dealt with now still show as dealt with if the PR is loaded again.
 		revisionStore.rememberSent();
 		changeStore.clear();

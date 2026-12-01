@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	getPrFeedback: vi.fn(),
 	setOutcome: vi.fn(async (o: any) => ({ ...o, updatedAt: 'now' })),
+	getOutcome: vi.fn(async (): Promise<any> => undefined),
 	updateStatus: vi.fn(),
 	getEmailByUuidFromDb: vi.fn(async (): Promise<string | undefined> => undefined),
 	sendReturnedEmail: vi.fn(async () => {}),
@@ -22,7 +23,10 @@ vi.mock('$lib/server/feedback', async (importOriginal) => ({
 	getPrFeedback: mocks.getPrFeedback,
 	invalidateFeedback: vi.fn()
 }));
-vi.mock('$lib/server/prOutcomes', () => ({ setOutcome: mocks.setOutcome }));
+vi.mock('$lib/server/prOutcomes', () => ({
+	setOutcome: mocks.setOutcome,
+	getOutcome: mocks.getOutcome
+}));
 vi.mock('$lib/server/submissionStore', () => ({
 	updateStatus: mocks.updateStatus,
 	getEmailByUuidFromDb: mocks.getEmailByUuidFromDb
