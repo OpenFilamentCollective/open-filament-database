@@ -27,7 +27,7 @@ HOLD_LABEL = "hold"
 AUTOMERGE_LABEL = "auto-merge"
 AUTOMERGE_LABEL_COLOR = "0e8a16"
 AUTOMERGE_LABEL_DESCRIPTION = (
-    "Passes every auto-merge check; merges in the next nightly sweep unless labelled hold"
+    "Passes every auto-merge check; merges in a nightly sweep unless labelled hold"
 )
 OVERRIDE_LABELS = (
     "sustainability-verified",

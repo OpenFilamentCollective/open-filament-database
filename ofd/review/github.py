@@ -6,6 +6,7 @@ developer's own login, so ``ofd review run --pr N`` works from a laptop unchange
 """
 
 import json
+import os
 import subprocess
 from typing import Any
 
@@ -16,7 +17,8 @@ class GitHubError(RuntimeError):
     pass
 
 
-def api(path: str, method: str = "GET", payload: Any = None) -> Any:
+def api(path: str, method: str = "GET", payload: Any = None, token: str | None = None) -> Any:
+    """``gh api``; ``token`` replaces ``GH_TOKEN`` for this one call."""
     cmd = ["gh", "api", "-X", method, path]
     if payload is not None:
         cmd += ["--input", "-"]
@@ -25,6 +27,7 @@ def api(path: str, method: str = "GET", payload: Any = None) -> Any:
         input=json.dumps(payload) if payload is not None else None,
         capture_output=True,
         text=True,
+        env={**os.environ, "GH_TOKEN": token} if token else None,
     )
     if proc.returncode != 0:
         raise GitHubError(f"{method} {path}: {proc.stderr.strip() or proc.stdout.strip()}")

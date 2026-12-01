@@ -162,13 +162,14 @@ def test_uuid_and_moved_from_are_not_for_the_model_to_judge():
         Leaf(path, "/moved_from/1", "add", None, UUID_B, "variant", "M"),
         Leaf(path, "/name", "modify", "Silver", "Aluminium Silver", "variant", "M"),
     ]
-    from ofd.automerge.proof import JUDGED, classify
+    from ofd.automerge.proof import HUMAN, JUDGED, classify
 
-    assert {classify(leaf) for leaf in leaves} == {JUDGED}  # proof.py is unchanged
+    # Claiming an old UUID is a maintainer's call: nothing else checks it is true.
+    assert [classify(leaf) for leaf in leaves] == [HUMAN, HUMAN, JUDGED]
     text = values_section(leaves)
-    judged = text.split("## Judged by you alone", 1)[1]
+    judged = text.split("## Judged by you alone", 1)[1].split("## Needs a maintainer")[0]
     assert "`/name`" in judged
-    assert "moved_from" not in text
+    assert "moved_from" not in judged
 
 
 def test_collapsed_multicolor_hex_is_flagged_once(repo):
@@ -605,6 +606,12 @@ def test_only_safe_http_links_are_rendered():
         "https://x.example/a%29%20%5Bclick%5D%28https://evil"
     )
     assert safe_url("https://x.example/@user") == "https://x.example/%40user"
+    # A trailing backslash would escape the link's closing parenthesis.
+    assert safe_url("https://x.example/a\\") == "https://x.example/a%5C"
+    assert safe_url("https://x\\y.example/") is None
+    # Non-ASCII whitespace is percent-encoded as UTF-8, as browsers decode it.
+    assert safe_url("https://x.example/a\u3000b") == "https://x.example/a%E3%80%80b"
+    assert safe_url("https://x.example/a\u00a0b") == "https://x.example/a%C2%A0b"
     assert md_link("PLA [Silk]", "https://x.example/tds.pdf") == (
         "[PLA \\[Silk\\]](https://x.example/tds.pdf)"
     )
@@ -625,7 +632,9 @@ def test_a_datasheet_finding_on_a_colour_links_its_filaments_tds(repo):
     note = {"path": variant, "severity": "note", "message": "The datasheet calls it Jet Black."}
     kept, dropped = filter_findings([note], changes, TreeReader(repo.path, head))
     assert dropped == []
-    assert kept[0]["message"] == f"The datasheet calls it Jet Black. ([datasheet]({tds}))"
+    assert kept[0]["message"] == (
+        f"The datasheet calls it Jet Black. ([filament's datasheet]({tds}))"
+    )
 
 
 def test_model_findings_go_inline_only_on_diff_lines(repo):

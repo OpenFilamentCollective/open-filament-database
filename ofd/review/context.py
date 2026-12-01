@@ -114,15 +114,13 @@ def values_section(leaves) -> str:
 
     ``leaves`` are ``ofd.automerge.proof.Leaf``; ``classify`` decides which a script can
     check. The model only proposes sources for the first list; it must not research
-    the second. ``uuid`` and ``moved_from`` values are left out of the "Judged by you
-    alone" list: CI owns them.
+    the second. ``uuid`` and ``moved_from`` values are never in the "Judged by you
+    alone" list: they are ``HUMAN`` (``proof.IDENTITY``), and CI checks them.
     """
     from ofd.automerge.proof import HUMAN, JUDGED, OFFICIAL_WIKIS, PROVABLE, classify
 
     provable = [leaf for leaf in leaves if classify(leaf) == PROVABLE]
-    judged = [
-        leaf for leaf in leaves if classify(leaf) == JUDGED and not is_uuid_pointer(leaf.pointer)
-    ]
+    judged = [leaf for leaf in leaves if classify(leaf) == JUDGED]
     human = [leaf for leaf in leaves if classify(leaf) == HUMAN]
     if not leaves:
         return ""

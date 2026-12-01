@@ -180,7 +180,8 @@ def test_uuid_findings_are_dropped_even_with_evidence():
             finding(SIZES, "Spool 1 lost its UUID; add it to moved_from.", "/0"),
             finding(
                 FIL,
-                "The `moved_from` entry should be the old filament's.",
+                "The old filament's id belongs here.",
+                "/moved_from",
                 severity="error",
                 evidence={"source_url": URL, "quote": "x", "value": "y"},
             ),
@@ -189,6 +190,29 @@ def test_uuid_findings_are_dropped_even_with_evidence():
     )
     assert kept == []
     assert {f["dropped"] for f in gone} == {UUID_REASON}
+
+
+def test_an_error_that_mentions_a_uuid_in_passing_still_counts():
+    """Dropping it would hide it from the gate (E22) and the sustainability check."""
+    errors = [
+        finding(
+            VARIANT, "This hex is another product's (UUID 1a1e7651...).", "/color_hex", "error"
+        ),
+        finding(
+            FIL,
+            "The certificate is for another product (UUID 1a1e7651...).",
+            "/sustainability/recycled_content",
+            "warning",
+        ),
+        finding(
+            FIL,
+            "The datasheet's density belongs to the uuid-tagged Basic line.",
+            "/density",
+            evidence={"source_url": URL, "quote": "x", "value": "y"},
+        ),
+    ]
+    kept, gone = filter_findings(errors, CHANGES)
+    assert gone == [] and kept == errors
 
 
 def test_plain_moved_from_prose_is_not_a_uuid_finding():
@@ -224,13 +248,31 @@ def test_a_finding_citing_the_tds_gets_its_link():
     )
     kept, gone = filter_findings([note], SHEETS)
     assert gone == []
-    assert kept[0]["message"] == f"The TDS lists this colour as Ruby Red. ([datasheet]({TDS}))"
+    assert kept[0]["message"] == (
+        f"The TDS lists this colour as Ruby Red. ([filament's datasheet]({TDS}))"
+    )
 
 
 def test_a_safety_sheet_citation_links_the_sds():
     changes = [ChangedFile("M", FIL, after={"data_sheet_url": TDS, "safety_sheet_url": SDS})]
     kept, _ = filter_findings([finding(FIL, "The safety data sheet says ABS.")], changes)
-    assert kept[0]["message"].endswith(f"([safety sheet]({SDS}))")
+    assert kept[0]["message"].endswith(f"([filament's safety sheet]({SDS}))")
+
+
+def test_tds_plural_and_missing_sheets_are_not_citations():
+    """TDs are transmission distances, and "no datasheet" cites nothing."""
+    shop = "https://shop.example/glitter-pla"
+    changes = [ChangedFile("M", FIL, after={"density": 1.24, "td": 5.0, "data_sheet_url": shop})]
+    notes = [
+        finding(FIL, "These TDs look copied from the Basic line.", "/td", "warning"),
+        finding(FIL, "No datasheet is linked, so the density is unsourced.", "/density"),
+        finding(FIL, "data_sheet_url is a shop page, not a datasheet.", "/data_sheet_url"),
+        finding(FIL, "There is no TDS and no SDS for this line.", "/density"),
+    ]
+    kept, gone = filter_findings(notes, changes)
+    assert gone == [] and kept == notes
+    linked, _ = filter_findings([finding(FIL, "No TDs given, but the TDS has them.")], SHEETS)
+    assert linked[0]["message"].endswith(f"([filament's datasheet]({TDS}))")
 
 
 def test_a_datasheet_citation_without_a_link_is_dropped_unless_an_error():

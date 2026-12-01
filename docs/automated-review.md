@@ -38,14 +38,14 @@ What used to be in the comment for maintainers is elsewhere now:
 
 The **Auto-merge** check decides. Eligible PRs merge once a night, at 22:00 Copenhagen time, before the 00:00 import, if every check has been green for at least an hour by then. A PR that becomes eligible after 21:00 waits for the next night. Adding the `hold` label stops it.
 
-While a PR passes the check, it also carries the green `auto-merge` label, so the PR list shows what merges in the next nightly sweep. The bot adds and removes the label, only when auto-merge is `on` (not in shadow mode). A merged PR keeps it. The label only reflects the check and decides nothing; removing it by hand doesn't stop a merge. Use `hold` for that.
+While a PR passes the check, it also carries the green `auto-merge` label, so the PR list shows what a nightly sweep will merge. The bot adds the label only when auto-merge is `on`; in shadow mode it removes any it finds. A closed PR keeps whatever label it had, so the label doesn't show who merged it. The label only reflects the check and decides nothing; removing it by hand doesn't stop a merge. Use `hold` for that. To switch auto-merge off, delete the label from the repo too: nothing runs in off mode to remove it.
 
 | The PR... | Bar |
 |---|---|
 | **adds** data: a new brand, filament, colour, spool, store or logo | Merges unless the AI review raises a 🔴 error on it. |
 | **changes** a value a script can check (temperatures, drying, fan, flow, enclosure, datasheets, TD, GTIN, article number) | The value must be proven by a script on the brand's own site. |
 | **changes** any other value, such as a name, colour, trait or link | Merges unless the AI review raises a 🔴 error on it, like new data. |
-| **deletes**, renames or removes anything, or changes an `id`, `uuid` or `slicer_ids` | Always needs a maintainer. |
+| **deletes**, renames or removes anything, changes an `id`, `uuid` or `slicer_ids`, or sets `moved_from` (even in a new file) | Always needs a maintainer. |
 
 It never auto-merges claimed brands (their representative signs off), sustainability data or mechanical data. The full checklist (E1–E22) is in [`ofd/automerge/eligibility.py`](../ofd/automerge/eligibility.py) and on each PR's Auto-merge check.
 

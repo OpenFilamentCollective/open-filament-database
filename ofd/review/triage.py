@@ -12,11 +12,12 @@ the model doesn't always listen, so this is the safety net:
   parameters are stripped on merge by ``style_data.py``, so they're never news.
 - ``clean_summary`` drops the same kinds of sentence from the summary, plus "I
   couldn't reach the page" (the script lists unreadable sources itself).
-- Anything about ``uuid`` or ``moved_from`` is dropped: a diff can't tell a move from
+- Findings on ``uuid`` or ``moved_from`` are dropped: a diff can't tell a move from
   a lost UUID, and CI checks them (``ofd uuid check``, ``ofd uuid continuity``) (#877).
-- A finding or summary that cites a TDS or SDS gets a link to it (#940): the
-  entity's own or its filament's sheet URL at head. A finding that can't be linked is
-  dropped unless it is an error.
+  So are warnings and notes elsewhere that talk about UUIDs; an error that mentions
+  one in passing still counts.
+- A finding or summary that cites a TDS or SDS gets a link to the filament's sheet
+  URL at head (#940). A finding that can't be linked is dropped unless it is an error.
 - ``verify_enrichments`` re-checks every proposed value with the same rules
   ``ofd enrich`` uses before it becomes a suggestion: the page loads, the quote is
   on it, the value is in the quote, the GTIN's check digit holds, the store exists.
@@ -47,15 +48,26 @@ _ABOUT_UUID = re.compile(r"\buuid(?:s|v\d)?\b|\bmoved_from\b", re.IGNORECASE)
 UUID_REASON = "UUIDs are checked by the uuid continuity workflow"
 
 # A citation of a technical (TDS) or safety (SDS) data sheet, and which field holds it.
+# The acronyms are case-sensitive: "TDs" is the plural of TD (transmission distance).
 _CITES_SHEET = {
     "data_sheet_url": re.compile(
-        r"\bTDS(?:s|es)?\b|(?<!safety )\bdata[\s-]?sheets?\b", re.IGNORECASE
+        r"\b(?-i:TDS(?:s|es)?)\b|(?<!safety )\bdata[\s-]?sheets?\b", re.IGNORECASE
     ),
     "safety_sheet_url": re.compile(
-        r"\bM?SDS(?:s|es)?\b|\bsafety (?:data )?sheets?\b", re.IGNORECASE
+        r"\b(?-i:M?SDS(?:s|es)?)\b|\bsafety (?:data )?sheets?\b", re.IGNORECASE
     ),
 }
-_SHEET_LABEL = {"data_sheet_url": "datasheet", "safety_sheet_url": "safety sheet"}
+# What comes right before a sheet that isn't there: "no datasheet", "not a TDS",
+# "without the safety sheet", "isn't a datasheet".
+_NEGATED = re.compile(
+    r"\b(?:no|not|without|lacks?|lacking|missing|\w+n't)(?:\s+(?:a|an|the|any))?\s+$",
+    re.IGNORECASE,
+)
+# The link is the filament's sheet, not necessarily the document the model read.
+_SHEET_LABEL = {
+    "data_sheet_url": "filament's datasheet",
+    "safety_sheet_url": "filament's safety sheet",
+}
 _SHEET_TITLE = {"data_sheet_url": "Datasheets", "safety_sheet_url": "Safety sheets"}
 _HAS_LINK = re.compile(r"https?://|\]\(", re.IGNORECASE)
 MAX_SUMMARY_SHEETS = 5
@@ -96,12 +108,17 @@ def drop_reason(finding: dict, change: ChangedFile | None) -> str | None:
     message = finding.get("message") or ""
     # Whatever the evidence: the diff shows a move as a delete plus an add, so only the
     # continuity check, which sees both trees whole, can judge a UUID (#877).
-    if is_uuid_pointer(pointer) or _ABOUT_UUID.search(message):
+    if is_uuid_pointer(pointer):
         return UUID_REASON
     # Evidence-backed findings are judged by a script, and sustainability and mechanical
     # findings feed the gate: neither is ever dropped here.
     if finding.get("evidence") or is_sourced_pointer(pointer):
         return None
+    # An error must reach the gate (E22) even if it names a UUID in passing ("the
+    # certificate is for another product (UUID ...)"); anything milder that talks about
+    # UUIDs is the noise of #877.
+    if finding.get("severity") != "error" and _ABOUT_UUID.search(message):
+        return UUID_REASON
     if _TRACKING.search(message):
         return "tracking parameters are stripped on merge"
     if _about_empty_field(finding, change):
@@ -112,8 +129,15 @@ def drop_reason(finding: dict, change: ChangedFile | None) -> str | None:
 
 
 def _cited_sheets(text: str) -> list[str]:
-    """``data_sheet_url`` / ``safety_sheet_url``: the sheets ``text`` refers to."""
-    return [field for field, cites in _CITES_SHEET.items() if cites.search(text)]
+    """``data_sheet_url`` / ``safety_sheet_url``: the sheets ``text`` refers to.
+
+    A sheet only mentioned as missing ("no datasheet is linked") isn't cited.
+    """
+    return [
+        field
+        for field, cites in _CITES_SHEET.items()
+        if any(not _NEGATED.search(text[: m.start()]) for m in cites.finditer(text))
+    ]
 
 
 def _filament_path(path: str) -> str | None:

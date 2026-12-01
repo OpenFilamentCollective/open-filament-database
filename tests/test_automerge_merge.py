@@ -147,6 +147,34 @@ def test_shadow_mode_and_dry_runs_never_merge(monkeypatch):
 
 
 UNLABEL = ("DELETE", "repos/o/r/issues/7/labels/auto-merge")
+LABELLED = {**PR, "labels": [{"name": "auto-merge"}]}
+
+
+def test_the_sweep_unlabels_a_pr_with_no_eligible_record_at_its_head(monkeypatch):
+    """A push after labelling whose AI review never produced a record: the old head's
+    label would promise a merge forever."""
+    gh = FakeGitHub()
+    cfg, _ = setup_merge(monkeypatch, gh)
+    monkeypatch.setattr(record, "latest", lambda *a: None)
+    assert merge._merge_one("o/r", ROOT, LABELLED, cfg, dry_run=True, window=None) == (
+        "not eligible"
+    )
+    assert gh.writes == []  # a dry run changes nothing
+    assert merge._merge_one("o/r", ROOT, PR, cfg, dry_run=False, window=None) == "not eligible"
+    assert gh.writes == []  # no label, no call
+    assert merge._merge_one("o/r", ROOT, LABELLED, cfg, dry_run=False, window=None) == (
+        "not eligible"
+    )
+    assert gh.writes == [UNLABEL]
+
+
+def test_shadow_mode_takes_down_labels_left_from_on_mode(monkeypatch):
+    gh = FakeGitHub()
+    cfg, _ = setup_merge(monkeypatch, gh, mode="shadow")
+    assert merge._merge_one("o/r", ROOT, LABELLED, cfg, dry_run=False, window=None) == (
+        "would merge"
+    )
+    assert gh.writes == [UNLABEL]
 
 
 def test_no_longer_eligible_records_why_and_does_not_merge(monkeypatch):
@@ -322,12 +350,51 @@ def test_an_ineligible_pr_loses_the_label_and_a_missing_one_is_fine(label_gh):
     assert gh.calls == [("DELETE", "repos/o/r/issues/7/labels/auto-merge", None)]
 
 
-def test_shadow_and_off_modes_never_label(label_gh):
+def test_shadow_and_off_modes_only_ever_unlabel(label_gh):
+    """Nothing merges outside `on`, so a label left from it must not stay."""
     gh = label_gh()
     for mode in ("shadow", "off"):
         merge.sync_label("o/r", 7, True, mode)
         merge.sync_label("o/r", 7, False, mode)
-    assert gh.calls == []
+    assert gh.calls == [("DELETE", "repos/o/r/issues/7/labels/auto-merge", None)] * 4
+
+
+def test_a_label_created_by_a_parallel_evaluation_is_fine(monkeypatch):
+    """gh reports "already exists" only as a bare HTTP 422 on stderr."""
+    calls = []
+    lookups = iter([merge.github.GitHubError("GET: gh: Not Found (HTTP 404)"), {}])
+
+    class GH:
+        GitHubError = merge.github.GitHubError
+
+        def api(self, path, method="GET", payload=None):
+            calls.append((method, path))
+            if method == "GET":
+                found = next(lookups)
+                if isinstance(found, Exception):
+                    raise found
+                return found
+            if path == "repos/o/r/labels":
+                raise self.GitHubError("POST: gh: Validation Failed (HTTP 422)")
+            return {}
+
+    monkeypatch.setattr(merge, "github", GH())
+    monkeypatch.setattr(merge, "_LABEL_READY", set())
+    merge.sync_label("o/r", 7, True, "on")
+    assert calls[-1] == ("POST", "repos/o/r/issues/7/labels")
+
+
+def test_the_label_is_set_with_the_label_token(monkeypatch):
+    """GITHUB_TOKEN's label events start no workflow, so a flip re-runs no check."""
+    seen = []
+    monkeypatch.setattr(merge.github, "api", lambda *a, **k: seen.append(k.get("token")))
+    monkeypatch.setattr(merge, "_LABEL_READY", {"o/r"})
+    monkeypatch.setenv("OFD_LABEL_TOKEN", "ghs_label")
+    merge.sync_label("o/r", 7, True, "on")
+    merge.sync_label("o/r", 7, False, "on")
+    monkeypatch.delenv("OFD_LABEL_TOKEN")
+    merge.sync_label("o/r", 7, False, "on")
+    assert seen == ["ghs_label", "ghs_label", None]
 
 
 def test_a_label_failure_never_fails_the_evaluation(label_gh, capsys):
@@ -340,10 +407,15 @@ def test_a_label_failure_never_fails_the_evaluation(label_gh, capsys):
     assert "couldn't add" in err and "couldn't remove" in err
 
 
+def snapshot_with(labels=()):
+    pr = {"head": {"sha": SHA}, "labels": [{"name": n} for n in labels]}
+    return type("S", (), {"pr": pr})()
+
+
 def test_evaluate_pr_labels_right_after_recording(monkeypatch):
     calls = []
     monkeypatch.setattr(merge, "settings", lambda: {"mode": "on", "app_id": APP})
-    monkeypatch.setattr(merge, "collect", lambda *a, **k: (None, {}))
+    monkeypatch.setattr(merge, "collect", lambda *a, **k: (snapshot_with(), {}))
     monkeypatch.setattr(merge, "evaluate", lambda *a, **k: result(True))
     monkeypatch.setattr(merge.github, "pull_request", lambda *a: {"head": {"sha": SHA}})
     monkeypatch.setattr(record, "latest", lambda *a: None)
@@ -354,6 +426,31 @@ def test_evaluate_pr_labels_right_after_recording(monkeypatch):
     calls.clear()
     merge.evaluate_pr("o/r", ROOT, 7, None, post=False)
     assert calls == []
+
+
+def test_a_hold_added_while_proofs_were_fetched_counts(monkeypatch):
+    """An evaluation started by the AI review runs alongside the one `hold` started;
+    finishing last, it must not record or label from the labels it collected."""
+    seen = []
+    monkeypatch.setattr(merge, "settings", lambda: {"mode": "on", "app_id": APP})
+    monkeypatch.setattr(merge, "collect", lambda *a, **k: (snapshot_with(), {}))
+    monkeypatch.setattr(
+        merge.github,
+        "pull_request",
+        lambda *a: {"head": {"sha": SHA}, "labels": [{"name": "hold"}], "draft": False},
+    )
+
+    def evaluate(snapshot, **_):
+        seen.append({label["name"] for label in snapshot.pr["labels"]})
+        return result("hold" not in seen[-1])
+
+    monkeypatch.setattr(merge, "evaluate", evaluate)
+    monkeypatch.setattr(record, "latest", lambda *a: None)
+    monkeypatch.setattr(record, "write", lambda *a, **k: None)
+    labelled = []
+    monkeypatch.setattr(merge, "sync_label", lambda *a: labelled.append(a[2]))
+    assert not merge.evaluate_pr("o/r", ROOT, 7, None, post=True).eligible
+    assert seen == [{"hold"}] and labelled == [False]
 
 
 def test_lgtm_text_matches_the_webui():

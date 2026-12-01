@@ -11,6 +11,7 @@ review instead of wiping it.
 
 import json
 import re
+from urllib.parse import quote
 
 from ofd.review.gitdata import ChangedFile
 from ofd.review.jsonlines import line_of
@@ -33,10 +34,11 @@ def quiet(text) -> str:
     return re.sub(r"@(?=[A-Za-z0-9])", "@\u2060", str(text))
 
 
-# Characters that would end a markdown link target early, or let `quiet` break it.
-_URL_UNSAFE = re.compile(r"[\s()<>\[\]`\"@]")
+# Characters that would end a markdown link target early (a trailing backslash escapes
+# the closing parenthesis), or let `quiet` break it.
+_URL_UNSAFE = re.compile(r"[\s()<>\[\]`\"@\\]")
 _URL_PARTS = re.compile(
-    r"(https?://)([^/?#\s()<>\[\]`\"@]+)((?:[/?#].*)?)", re.IGNORECASE | re.DOTALL
+    r"(https?://)([^/?#\s()<>\[\]`\"@\\]+)((?:[/?#].*)?)", re.IGNORECASE | re.DOTALL
 )
 
 
@@ -50,7 +52,7 @@ def safe_url(url) -> str | None:
     if not match:
         return None
     scheme, host, rest = match.groups()
-    return scheme + host + _URL_UNSAFE.sub(lambda m: f"%{ord(m.group()):02X}", rest)
+    return scheme + host + _URL_UNSAFE.sub(lambda m: quote(m.group(), safe=""), rest)
 
 
 def md_link(label: str, url) -> str:
@@ -216,8 +218,8 @@ def proofs_table(result: dict) -> list[str]:
         verdict = proofs.get(leaf.key) or {}
         value = quiet(json.dumps(leaf.after, ensure_ascii=False))
         if verdict.get("ok"):
-            source = (verdict.get("proof") or {}).get("source_url", "")
-            cell = f"✅ | [brand page]({source})"
+            source = (verdict.get("proof") or {}).get("source_url")
+            cell = f"✅ | {md_link('brand page', source) or 'brand page'}"
         else:
             cell = f"❌ | {quiet(verdict.get('reason') or 'no proof found')}"
         lines.append(f"| `{leaf.path}` `{leaf.pointer}` = `{value}` | {cell} |")
