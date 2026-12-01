@@ -2,5 +2,8 @@
   "uuid": "e201bd40-642a-4c98-89a9-459fcc714041",
   "id": "unmellow_yellow",
   "name": "Unmellow Yellow",
-  "color_hex": "#e1cd05"
+  "color_hex": "#e1cd05",
+  "traits": {
+    "silk": true
+  }
 }
