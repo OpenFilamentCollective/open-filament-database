@@ -8,12 +8,18 @@
  */
 import { getPool, ensureTablesOnce } from './db';
 
+/**
+ * `returned` / `rejected`: closed by a maintainer with feedback to fix, or rejected outright
+ * (see closeOutcome.ts). `open` again after an amend or a reopen.
+ */
+export type SubmissionRecordStatus = 'open' | 'merged' | 'closed' | 'changes_requested' | 'returned' | 'rejected';
+
 export interface SubmissionRecord {
 	uuid: string;
 	prNumber: number;
 	prUrl: string;
 	createdAt: string; // ISO 8601
-	status: 'open' | 'merged' | 'closed' | 'changes_requested';
+	status: SubmissionRecordStatus;
 	changeData?: string; // Serialized ChangeExport JSON for deflation
 	email?: string; // Submitter email for notifications
 }
@@ -30,7 +36,8 @@ export function trackSubmission(uuid: string, prNumber: number, prUrl: string, c
 		createdAt: new Date().toISOString(),
 		status: 'open',
 		changeData,
-		email
+		// Re-tracking an existing submission (an amend) without an email must not forget it.
+		email: email || submissions.get(uuid)?.email
 	};
 	submissions.set(uuid, record);
 	prNumberIndex.set(prNumber, uuid);
@@ -63,12 +70,11 @@ export async function getEmailByUuidFromDb(uuid: string): Promise<string | undef
 	return result.rows[0]?.email || undefined;
 }
 
-export function updateStatus(uuid: string, status: 'merged' | 'closed' | 'changes_requested'): void {
+export function updateStatus(uuid: string, status: SubmissionRecordStatus): void {
 	const record = submissions.get(uuid);
-	if (record) {
-		record.status = status;
-		persistStatus(uuid, status).catch((err) => console.warn('Failed to persist status:', err));
-	}
+	if (record) record.status = status;
+	// Persist even when this process hasn't cached the record: the row may still exist.
+	persistStatus(uuid, status).catch((err) => console.warn('Failed to persist status:', err));
 }
 
 // --- Postgres persistence ---
@@ -80,7 +86,8 @@ async function persistSubmission(record: SubmissionRecord): Promise<void> {
 	await pool.query(
 		`INSERT INTO submissions (uuid, pr_number, pr_url, created_at, status, change_data, email)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
-		 ON CONFLICT (uuid) DO UPDATE SET pr_number = $2, pr_url = $3, status = $5, change_data = $6, email = $7`,
+		 ON CONFLICT (uuid) DO UPDATE SET pr_number = $2, pr_url = $3, status = $5, change_data = $6,
+		   email = COALESCE($7, submissions.email)`,
 		[record.uuid, record.prNumber, record.prUrl, record.createdAt, record.status, record.changeData || null, record.email || null]
 	);
 }
