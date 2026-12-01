@@ -3,8 +3,5 @@
   "id": "silk_black_blue",
   "name": "Silk Black Blue",
   "color_hex": "#5C284C",
-  "discontinued": false,
-  "traits": {
-    "silk": true
-  }
+  "discontinued": false
 }
