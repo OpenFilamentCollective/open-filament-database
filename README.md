@@ -79,14 +79,9 @@ Badges, snippets, an iframe embed and downloads are in the **[credit kit](https:
 
 - **[SimplyPrint](https://simplyprint.io/)** — the cloud 3D-printer management platform. OFD powers SimplyPrint's material and filament database.
 - **[3D PrintForce](https://3dprintforce.com/)** — pricing and shop software for people who sell 3D prints. Uses OFD for its filament library.
-- **[ofd-to-spoolman](https://github.com/csmarshall/ofd-to-spoolman)** — merges OFD and SpoolmanDB into one external filament catalog for Spoolman.
 - **[RollCall](https://github.com/sirmeili/rollcall)** — self-hosted Bambu Lab filament inventory with RFID scanning. Uses OFD for its filament catalog.
-- **[Rollcall](https://github.com/tronyx/rollcall)** — self-hosted inventory for 3D printer equipment, filament and accessories. Uses OFD for its filament catalog.
-- **[Spool Inventory](https://github.com/andrei20092222-sudo/Spool-Inventory)** — filament inventory for Home Assistant. Its built-in filament catalog is OFD.
 - **[Spool Programmer](https://apps.apple.com/us/app/spool-programmer/id6753324939)** — iOS app for programming Anycubic RFID spool tags. Imports filament profiles from OFD.
 - **[SpoolHub](https://github.com/spoolhub/spoolhub)** — self-hosted filament management system. Uses OFD to add brands and filaments.
-- **[Stellio](https://stellio-app.com/)** — 3D file manager for makers. Uses OFD to create spools from its filament catalog.
-- **[Toona](https://github.com/dmellok/toona)** — desktop app that adds third-party filaments to Bambu Studio, using OFD data.
 
 **Is your project using the Open Filament Database?** See [the criteria for being listed](docs/used-by.md) and [request a listing](https://github.com/OpenFilamentCollective/open-filament-database/issues/new?template=used-by-listing.yml).
 
