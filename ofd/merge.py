@@ -2,11 +2,21 @@
 OFD Merge Utilities.
 
 Shared functions for merging filament data directories. Used by the
-merge_data script, style_data script, and import_openprinttag script.
+merge_data, deduplicate_data, style_data and import_openprinttag scripts.
 
 Merge strategy: existing data always wins. New data only fills gaps
-(missing keys, empty strings, empty lists). For sizes.json arrays,
-entries are deduplicated by (filament_weight, diameter).
+(missing keys, empty strings, empty lists).
+
+sizes.json arrays are merged spool by spool. :func:`pair_sizes` pairs each new
+spool with the existing spool it describes (:func:`spools_compatible` says when
+two spools can be the same one). A paired spool only fills gaps in its partner;
+its ``uuid`` and ``moved_from`` are never copied. An unpaired spool is appended
+as-is and keeps its own ``uuid``. :func:`ofd.uuids.record_moved_from` uses the
+same pairing to redirect a merged-away spool's uuid to the spool it was merged
+into, so callers pass it the pairing :func:`merge_trees` recorded.
+
+The web editor implements the same pairing rule in
+``webui/src/lib/services/redirectService.ts``. Keep the two in lockstep.
 
 Safety guarantees:
 - merge_trees() raises ValueError if source and target paths overlap
@@ -19,8 +29,16 @@ Safety guarantees:
 
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
+
+# (source index, target index or None): one entry per source spool, in source order.
+SizePair = tuple[int, int | None]
+
+# Canonical identity fields. A merge never copies these from one spool onto
+# another; ofd.uuids.record_moved_from records the merged-away identity instead.
+_IDENTITY_FIELDS = ("uuid", "moved_from")
 
 
 def load_json(path: Path) -> Any | None:
@@ -53,37 +71,151 @@ def merge_dicts(existing: dict, new: dict) -> dict:
     return result
 
 
-def size_dedupe_key(size: dict) -> tuple:
-    """The (filament_weight, diameter) identity used to dedupe/pair spools.
+# --- Spool identity and pairing -------------------------------------------------
 
-    Single-sourced so :func:`merge_sizes` and :func:`ofd.uuids.record_moved_from`
-    pair spools identically — if they diverged, record_moved_from would attach a
-    deleted spool's UUID to the wrong survivor (or lose it).
+
+class _SpoolIdentity(NamedTuple):
+    base: tuple  # (filament_weight, diameter)
+    refill: bool
+    barcodes: frozenset[str]  # gtin / ean values
+    article: str | None
+
+
+def _nonblank(value: Any) -> str | None:
+    """A string value stripped of whitespace, or None when it is not a non-blank string."""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _spool_identity(size: dict) -> _SpoolIdentity:
+    barcodes = (_nonblank(size.get(field)) for field in ("gtin", "ean"))
+    return _SpoolIdentity(
+        base=(size.get("filament_weight"), size.get("diameter")),
+        refill=size.get("spool_refill") is True or size.get("container_material") == "refill",
+        barcodes=frozenset(code for code in barcodes if code),
+        article=_nonblank(size.get("article_number")),
+    )
+
+
+def _compatible(a: _SpoolIdentity, b: _SpoolIdentity) -> bool:
+    return (
+        a.base == b.base
+        and a.refill == b.refill
+        and not (a.barcodes and b.barcodes and not a.barcodes & b.barcodes)
+        and not (a.article is not None and b.article is not None and a.article != b.article)
+    )
+
+
+def spools_compatible(a: dict, b: dict) -> bool:
+    """True when two spool rows can describe the same spool.
+
+    They must share ``(filament_weight, diameter)`` and agree on being a refill
+    (``spool_refill: true`` or ``container_material: "refill"``). When both carry
+    barcodes (``gtin`` / ``ean``), at least one must match, and when both carry an
+    ``article_number``, it must be the same. Blank values count as absent.
     """
-    return (size.get("filament_weight"), size.get("diameter"))
+    return _compatible(_spool_identity(a), _spool_identity(b))
 
 
-def merge_sizes(existing: list[dict], new: list[dict]) -> list[dict]:
-    """Merge sizes arrays, deduplicating by (filament_weight, diameter).
+def _shares_barcode(a: _SpoolIdentity, b: _SpoolIdentity) -> bool:
+    return bool(a.barcodes & b.barcodes)
 
-    Existing entries are kept as-is. New entries are appended only if their
-    (weight, diameter) key doesn't already exist.
+
+def _same_article(a: _SpoolIdentity, b: _SpoolIdentity) -> bool:
+    return a.article is not None and a.article == b.article
+
+
+def _any(a: _SpoolIdentity, b: _SpoolIdentity) -> bool:
+    return True
+
+
+# (extra condition, may the target already be paired), tried in this order.
+_PAIRING_PASSES: tuple[tuple[Callable[[_SpoolIdentity, _SpoolIdentity], bool], bool], ...] = (
+    (_shares_barcode, False),
+    (_same_article, False),
+    (_any, False),
+    (_any, True),
+)
+
+
+def pair_sizes(target: list, source: list) -> list[SizePair]:
+    """Pair each ``source`` spool with the ``target`` spool it describes.
+
+    Deterministic, in four passes. Each pass walks the still-unpaired source spools
+    in order and takes the first qualifying target spool in target order:
+
+    1. compatible and sharing a barcode, target not yet paired;
+    2. compatible and with the same article number, target not yet paired;
+    3. compatible, target not yet paired;
+    4. compatible, target may already be paired.
+
+    Returns one ``(source_index, target_index)`` per source entry, in source order,
+    with ``None`` for a spool left unpaired. Non-dict entries never pair.
     """
+    targets = [(index, _spool_identity(t)) for index, t in enumerate(target) if isinstance(t, dict)]
+    sources = [(index, _spool_identity(s)) for index, s in enumerate(source) if isinstance(s, dict)]
+
+    partner: dict[int, int] = {}
+    taken: set[int] = set()
+    for qualifies, reuse in _PAIRING_PASSES:
+        for source_index, source_id in sources:
+            if source_index in partner:
+                continue
+            for target_index, target_id in targets:
+                if not reuse and target_index in taken:
+                    continue
+                if _compatible(source_id, target_id) and qualifies(source_id, target_id):
+                    partner[source_index] = target_index
+                    taken.add(target_index)
+                    break
+    return [(index, partner.get(index)) for index in range(len(source))]
+
+
+def merge_sizes(existing: list, new: list, pairs: list[SizePair] | None = None) -> list:
+    """Merge a new sizes array into an existing one.
+
+    Spools are paired with :func:`pair_sizes` (or ``pairs``, when the caller already
+    computed it for these two lists). A paired new spool fills gaps in its existing
+    partner (existing values win; ``uuid`` and ``moved_from`` are never copied). An
+    unpaired new spool is appended as-is, keeping its own ``uuid``. Existing spools
+    keep their order and index; new ones are appended in source order.
+    """
+    if pairs is None:
+        pairs = pair_sizes(existing, new)
     result = list(existing)
-    existing_keys = {size_dedupe_key(s) for s in existing}
-    for size in new:
-        key = size_dedupe_key(size)
-        if key not in existing_keys:
+    for source_index, target_index in pairs:
+        size = new[source_index]
+        if target_index is None:
             result.append(size)
-            existing_keys.add(key)
+        else:
+            gaps = {k: v for k, v in size.items() if k not in _IDENTITY_FIELDS}
+            result[target_index] = merge_dicts(result[target_index], gaps)
     return result
+
+
+# --- Files and trees ------------------------------------------------------------
+
+
+def _merge_loaded(target_data: Any, source_data: Any) -> tuple[Any, list[SizePair] | None]:
+    """Merge parsed source JSON into parsed target JSON.
+
+    Returns ``(merged, pairs)``. ``pairs`` is the spool pairing for two sizes arrays
+    and None otherwise. Mismatched shapes leave the target as it is.
+    """
+    if isinstance(target_data, dict) and isinstance(source_data, dict):
+        return merge_dicts(target_data, source_data), None
+    if isinstance(target_data, list) and isinstance(source_data, list):
+        pairs = pair_sizes(target_data, source_data)
+        return merge_sizes(target_data, source_data, pairs), pairs
+    return target_data, None
 
 
 def merge_json_file(target: Path, source: Path) -> bool:
     """Merge a single JSON file from source into target.
 
     For dicts: uses merge_dicts (fills gaps only, existing values win).
-    For lists: uses merge_sizes (deduplicates by filament_weight/diameter).
+    For lists: uses merge_sizes (pairs spools, fills gaps, appends the rest).
 
     Returns True if target was modified. Returns False if source is
     unreadable or no changes were needed.
@@ -102,17 +234,10 @@ def merge_json_file(target: Path, source: Path) -> bool:
         save_json(target, source_data)
         return True
 
-    if isinstance(target_data, dict) and isinstance(source_data, dict):
-        merged = merge_dicts(target_data, source_data)
-        if merged != target_data:
-            save_json(target, merged)
-            return True
-    elif isinstance(target_data, list) and isinstance(source_data, list):
-        merged = merge_sizes(target_data, source_data)
-        if merged != target_data:
-            save_json(target, merged)
-            return True
-
+    merged, _ = _merge_loaded(target_data, source_data)
+    if merged != target_data:
+        save_json(target, merged)
+        return True
     return False
 
 
@@ -128,12 +253,22 @@ def merge_has_errors(actions: list[str]) -> bool:
     return any(a.startswith("Skipped") for a in actions)
 
 
-def merge_trees(target_dir: Path, source_dir: Path, dry_run: bool = False) -> list[str]:
+def merge_trees(
+    target_dir: Path,
+    source_dir: Path,
+    dry_run: bool = False,
+    size_pairs: dict[Path, list[SizePair]] | None = None,
+) -> list[str]:
     """Recursively merge source_dir into target_dir.
 
-    - JSON files are merged (dicts fill gaps, size arrays deduplicate)
+    - JSON files are merged (dicts fill gaps, sizes arrays pair spools)
     - Non-JSON files (logos, etc.) are copied only if missing in target
     - Directories are created as needed
+
+    When ``size_pairs`` is given, it is filled with the spool pairing used for
+    each sizes array that was merged (not copied), keyed by its path relative to
+    the two roots. Pass it on to :func:`ofd.uuids.record_moved_from` so merged-away
+    spool UUIDs are recorded on exactly the spools they were merged into.
 
     Returns a list of action descriptions. Entries starting with "Skipped"
     indicate failures; callers should check merge_has_errors() before
@@ -175,20 +310,22 @@ def merge_trees(target_dir: Path, source_dir: Path, dry_run: bool = False) -> li
                     target_path.parent.mkdir(parents=True, exist_ok=True)
                     save_json(target_path, source_data)
                     actions.append(f"Copied: {rel}")
+                continue
+
+            target_data = load_json(target_path)
+            if target_data is None:
+                # Target is corrupt: the source replaces it (see merge_json_file).
+                merged, pairs = source_data, None
             else:
+                merged, pairs = _merge_loaded(target_data, source_data)
+            if pairs is not None and size_pairs is not None:
+                size_pairs[rel] = pairs
+            if merged != target_data:
                 if dry_run:
-                    target_data = load_json(target_path)
-                    if isinstance(target_data, dict) and isinstance(source_data, dict):
-                        merged = merge_dicts(target_data, source_data)
-                        if merged != target_data:
-                            actions.append(f"Would merge: {rel}")
-                    elif isinstance(target_data, list) and isinstance(source_data, list):
-                        merged = merge_sizes(target_data, source_data)
-                        if merged != target_data:
-                            actions.append(f"Would merge: {rel}")
+                    actions.append(f"Would merge: {rel}")
                 else:
-                    if merge_json_file(target_path, source_path):
-                        actions.append(f"Merged: {rel}")
+                    save_json(target_path, merged)
+                    actions.append(f"Merged: {rel}")
         else:
             # Non-JSON files (logos, etc.) - copy only if missing
             if not target_path.exists():
