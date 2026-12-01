@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   test-webui:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Normal runs take ~6 min; cap well below GitHub's 6h default so a stalled
     # apt mirror or hung step fails instead of running for hours.
     timeout-minutes: 20
