@@ -9,6 +9,7 @@
 	import { FixHint } from '$lib/components/ui';
 	import { INPUT_COMPACT_CLASSES, LABEL_COMPACT_CLASSES } from '$lib/styles/formStyles';
 	import { checkSourcedEntry, type EntryIssue } from '$lib/utils/dataQuality';
+	import { blurOnWheel } from '$lib/utils/numberInput';
 	import {
 		enumLabel,
 		missingRequired,
@@ -115,6 +116,7 @@
 						max={prop.maximum}
 						value={entry[key] ?? ''}
 						oninput={(e) => setNumber(key, e.currentTarget.value)}
+						onwheel={blurOnWheel}
 						class={INPUT_COMPACT_CLASSES}
 						placeholder={t.includes('null') ? 'Not stated' : ''}
 					/>

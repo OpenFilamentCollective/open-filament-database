@@ -44,6 +44,32 @@ export function packColorHex(list: string[]): string | string[] {
 }
 
 /**
+ * Undo the cloud dataset's flattening of `color_hex`.
+ *
+ * The published API (api.openfilamentdatabase.org, built by `ofd/builder/crawler.py`)
+ * keeps `color_hex` a single string — the first colour — for older consumers, and
+ * lists every colour separately in `color_hexes` when there are two or more. The
+ * editor reads and writes the on-disk shape, so without folding the list back a
+ * multi-colour variant opened from the cloud shows one colour, and saving any edit
+ * writes `color_hex` back as that first colour alone.
+ *
+ * Returns a copy without `color_hexes`; anything that isn't a variant-like object is
+ * returned as is.
+ */
+export function foldCloudColorHexes<T>(variant: T): T {
+	if (!variant || typeof variant !== 'object' || Array.isArray(variant)) return variant;
+	const { color_hexes, ...rest } = variant as Record<string, unknown>;
+	if (
+		Array.isArray(color_hexes) &&
+		color_hexes.length > 1 &&
+		color_hexes.every((hex) => typeof hex === 'string')
+	) {
+		rest.color_hex = [...color_hexes];
+	}
+	return rest as T;
+}
+
+/**
  * CSS `background` for a swatch. Multi-colour variants render as equal-width
  * bands so every colour is visible rather than only the first.
  */

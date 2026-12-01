@@ -17,6 +17,7 @@
  */
 
 import type { ContainerMaterial, Sustainability } from '$lib/types/database';
+import { spoolsCompatible } from '$lib/utils/spoolPairing';
 
 /** Words that legitimately stay lowercase inside a title-cased display name. */
 const MINOR_WORDS = new Set([
@@ -224,11 +225,6 @@ export function containerMaterialOf(size: {
 	return size.spool_refill === true ? 'refill' : undefined;
 }
 
-/** The `(filament_weight, diameter)` spool identity, mirroring `size_dedupe_key`. */
-function sizeKey(size: Record<string, unknown>): string {
-	return `${size.filament_weight ?? ''}|${size.diameter ?? ''}`;
-}
-
 /**
  * Fields that make a spool row worth keeping, ignoring canonical identity.
  *
@@ -248,7 +244,9 @@ function meaningfulFields(size: Record<string, unknown>): Array<[string, unknown
 
 /** True when `size` says nothing `earlier` doesn't already say. */
 function isSubsumed(size: Record<string, unknown>, earlier: Record<string, unknown>): boolean {
-	if (sizeKey(size) !== sizeKey(earlier)) return false;
+	// Only rows that could be the same spool: `spoolsCompatible`, mirroring `_is_subsumed`
+	// in ofd/validation/data_quality.py.
+	if (!spoolsCompatible(size, earlier)) return false;
 	// A spool and its refill share weight and diameter; the container material is
 	// what tells them apart.
 	if (containerMaterialOf(size) !== containerMaterialOf(earlier)) return false;
@@ -263,10 +261,10 @@ function isSubsumed(size: Record<string, unknown>, earlier: Record<string, unkno
 /**
  * Spool rows that add nothing over an earlier row.
  *
- * Spool identity is `(filament_weight, diameter)` — the pairing `merge_sizes` and
- * `record_moved_from` use — so two rows sharing it are the same offering unless one
- * carries a value the other lacks (a distinct GTIN, article number, purchase link,
- * spool geometry). #453 shipped two 1 kg / 1.75 mm rows with nothing between them.
+ * Two rows that could be the same spool (`spoolsCompatible`, the rule `merge_sizes` and
+ * `record_moved_from` pair spools by) are the same offering unless one carries a value the
+ * other lacks (a distinct GTIN, article number, purchase link, spool geometry). #453
+ * shipped two 1 kg / 1.75 mm rows with nothing between them.
  *
  * Returns, for each redundant row, its index and the index it duplicates.
  */

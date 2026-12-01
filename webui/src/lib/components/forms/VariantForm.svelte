@@ -46,6 +46,11 @@
 	import { initializeFormData, buildSubmitData } from './schemaFormUtils';
 	import { stripTrackersDeep, isStorefrontRoot } from '$lib/utils/urlSanitizer';
 	import { isValidColorHex } from '$lib/utils/colorHex';
+	import {
+		unmanagedSizeFields,
+		unmanagedLinkFields,
+		restoreSizeFields
+	} from '$lib/utils/sizePassthrough';
 	import type { SchemaFormConfig } from './schemaFormTypes';
 	import { formDrafts } from '$lib/stores/formDrafts';
 	import { generateSlug } from '$lib/services/entityService';
@@ -453,8 +458,15 @@
 			discontinued?: boolean;
 			container_material?: ContainerMaterial;
 			container_details?: ContainerDetails;
-			purchase_links: Array<{ id: number; value: { store_id: string; url: string } }>;
+			purchase_links: Array<{
+				id: number;
+				value: { store_id: string; url: string };
+				/** The loaded link's fields the form doesn't edit, written back on submit. */
+				extra?: Record<string, unknown>;
+			}>;
 		};
+		/** The loaded spool's fields the form doesn't edit, written back on submit. */
+		extra?: Record<string, unknown>;
 	}
 
 	// Sizes state — restored from draft if present
@@ -559,9 +571,13 @@
 						: undefined,
 					purchase_links: (s.purchase_links || []).map((pl: PurchaseLink, plIndex: number) => ({
 						id: plIndex + 1,
-						value: { store_id: pl.store_id || '', url: pl.url || '' }
+						value: { store_id: pl.store_id || '', url: pl.url || '' },
+						extra: unmanagedLinkFields(pl)
 					}))
-				}
+				},
+				// Everything the form doesn't show (spool_refill, ean, container dimensions,
+				// identifiers…) rides along untouched instead of being dropped on save.
+				extra: unmanagedSizeFields(s)
 			}));
 			nextSizeId = sizes.length + 1;
 			let maxLinkId = 0;
@@ -695,6 +711,8 @@
 		// Build sizes array for submission (strip internal IDs)
 		const sizesData = validSizes.map((s) => {
 			const sizeValue: any = {
+				// Fields of an existing spool the form doesn't edit, carried over as loaded.
+				...restoreSizeFields($state.snapshot(s.extra), s.value.container_material),
 				filament_weight: s.value.filament_weight,
 				diameter: s.value.diameter
 			};
@@ -718,7 +736,11 @@
 
 			const validLinks = s.value.purchase_links
 				.filter((pl) => pl.value.store_id && pl.value.url)
-				.map((pl) => ({ store_id: pl.value.store_id, url: pl.value.url }));
+				.map((pl) => ({
+					...$state.snapshot(pl.extra),
+					store_id: pl.value.store_id,
+					url: pl.value.url
+				}));
 
 			if (validLinks.length > 0) {
 				sizeValue.purchase_links = validLinks;

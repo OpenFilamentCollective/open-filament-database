@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { pairSpools } from '$lib/utils/spoolPairing';
 
 const REPO_ROOT = path.resolve(process.cwd(), '..');
 export const DATA_DIR = path.join(REPO_ROOT, 'data');
@@ -65,15 +66,6 @@ function hasIdentityValue(value: unknown): boolean {
 	return true;
 }
 
-/**
- * The `(filament_weight, diameter)` identity used to pair spools across a
- * rewrite. Mirrors `size_dedupe_key` in ofd/merge.py, which is what the Python
- * side uses to pair the same spools — they must not diverge.
- */
-function sizeKey(size: Record<string, unknown>): string {
-	return JSON.stringify([size.filament_weight ?? null, size.diameter ?? null]);
-}
-
 function mergeIdentity(
 	incoming: Record<string, unknown>,
 	existing: Record<string, unknown>
@@ -95,23 +87,46 @@ function mergeIdentity(
 	return merged;
 }
 
+/**
+ * Pair the rewritten spools with the committed ones and carry identity across. A spool
+ * that still has its uuid keeps the committed spool with that uuid; the rest pair with
+ * the remaining committed spools by `pairSpools` (the rule `pair_sizes` in ofd/merge.py
+ * uses), one-to-one, so two spools can never end up with the same uuid. A spool with no
+ * partner is left for CI to assign.
+ */
 function mergeSizesIdentity(incoming: unknown[], existing: unknown[]): unknown[] {
-	const byKey = new Map<string, Record<string, unknown>[]>();
-	for (const entry of existing) {
-		if (!isPlainObject(entry)) continue;
-		const key = sizeKey(entry);
-		const bucket = byKey.get(key);
-		if (bucket) bucket.push(entry);
-		else byKey.set(key, [entry]);
-	}
+	const committed = existing.filter(isPlainObject);
+	const taken = new Set<number>();
+	const result = [...incoming];
 
-	return incoming.map((entry) => {
-		if (!isPlainObject(entry)) return entry;
-		// shift(), so two spools sharing a (weight, diameter) key can't both claim
-		// the same uuid — the second one is left unassigned for CI instead.
-		const match = byKey.get(sizeKey(entry))?.shift();
-		return match ? mergeIdentity(entry, match) : entry;
+	const loose: number[] = [];
+	incoming.forEach((entry, i) => {
+		if (!isPlainObject(entry)) return;
+		const uuid = hasIdentityValue(entry.uuid) ? entry.uuid : undefined;
+		const j =
+			uuid === undefined
+				? -1
+				: committed.findIndex((c, k) => !taken.has(k) && c.uuid === uuid);
+		if (j === -1) {
+			if (uuid === undefined) loose.push(i);
+			return;
+		}
+		taken.add(j);
+		result[i] = mergeIdentity(entry, committed[j]);
 	});
+
+	const free = committed.map((_, k) => k).filter((k) => !taken.has(k));
+	const partners = pairSpools(
+		loose.map((i) => incoming[i] as Record<string, unknown>),
+		free.map((k) => committed[k]),
+		{ reuse: false }
+	);
+	partners.forEach((p, n) => {
+		if (p === -1) return;
+		const i = loose[n];
+		result[i] = mergeIdentity(incoming[i] as Record<string, unknown>, committed[free[p]]);
+	});
+	return result;
 }
 
 /**
@@ -119,7 +134,7 @@ function mergeSizesIdentity(incoming: unknown[], existing: unknown[]): unknown[]
  * onto the data about to replace it, for any the payload doesn't already carry.
  *
  * Handles both an entity object (brand/material/filament/variant/store.json) and
- * a `sizes.json` array, whose spools are paired by `(filament_weight, diameter)`.
+ * a `sizes.json` array, whose spools are paired as in `mergeSizesIdentity`.
  * Returns `incoming` untouched when there is nothing to preserve, when the path
  * is new (`existing` is null), or when the two shapes don't match.
  */

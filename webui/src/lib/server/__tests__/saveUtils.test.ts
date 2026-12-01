@@ -380,6 +380,37 @@ describe('saveUtils', () => {
 			expect(result[0]).not.toHaveProperty('uuid');
 		});
 
+		it('keeps a refill and a regular spool of the same size apart', () => {
+			const result = preserveCanonicalFields<Record<string, unknown>[]>(
+				[
+					{ filament_weight: 1000, diameter: 1.75, container_material: 'refill' },
+					{ filament_weight: 1000, diameter: 1.75 }
+				],
+				[
+					{ uuid: 'uuid-regular', filament_weight: 1000, diameter: 1.75 },
+					{ uuid: 'uuid-refill', filament_weight: 1000, diameter: 1.75, spool_refill: true }
+				]
+			);
+			expect(result.map((s) => s.uuid)).toEqual(['uuid-refill', 'uuid-regular']);
+		});
+
+		it('matches a spool that kept its uuid before pairing the rest', () => {
+			const result = preserveCanonicalFields<Record<string, unknown>[]>(
+				[
+					{ filament_weight: 1000, diameter: 1.75 },
+					{ uuid: 'uuid-b', filament_weight: 1000, diameter: 1.75 }
+				],
+				[
+					{ uuid: 'uuid-a', filament_weight: 1000, diameter: 1.75 },
+					{ uuid: 'uuid-b', filament_weight: 1000, diameter: 1.75, moved_from: [UUID] }
+				]
+			);
+			expect(result).toEqual([
+				{ uuid: 'uuid-a', filament_weight: 1000, diameter: 1.75 },
+				{ uuid: 'uuid-b', moved_from: [UUID], filament_weight: 1000, diameter: 1.75 }
+			]);
+		});
+
 		it('never hands the same uuid to two spools sharing an identity', () => {
 			const result = preserveCanonicalFields<Record<string, unknown>[]>(
 				[

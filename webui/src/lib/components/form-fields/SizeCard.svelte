@@ -5,6 +5,7 @@
 	import SourcedEntryFields from './SourcedEntryFields.svelte';
 	import { newEntry, VALUE_FIELDS } from '$lib/utils/sustainability';
 	import { Button } from '$lib/components/ui';
+	import { blurOnWheel } from '$lib/utils/numberInput';
 	import {
 		CARD_CLASSES,
 		CARD_HEADER_CLASSES,
@@ -97,6 +98,7 @@
 				id="size-{id}-weight"
 				type="number"
 				bind:value={value.filament_weight}
+				onwheel={blurOnWheel}
 				class={INPUT_COMPACT_CLASSES}
 				placeholder="1000"
 				required
@@ -121,6 +123,7 @@
 				id="size-{id}-spool-weight"
 				type="number"
 				bind:value={value.empty_spool_weight}
+				onwheel={blurOnWheel}
 				class={INPUT_COMPACT_CLASSES}
 				placeholder="250"
 			/>
@@ -131,6 +134,7 @@
 				id="size-{id}-core-diameter"
 				type="number"
 				bind:value={value.spool_core_diameter}
+				onwheel={blurOnWheel}
 				class={INPUT_COMPACT_CLASSES}
 				placeholder="100"
 			/>
