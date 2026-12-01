@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from ofd.automerge.eligibility import LATER, REQUIRED_CONTEXTS, Snapshot, evaluate, review_items
+from ofd.automerge.eligibility import REQUIRED_CONTEXTS, Snapshot, evaluate
 from ofd.automerge.proof import Leaf
 
 SHA = "a" * 40
@@ -116,19 +116,9 @@ def test_each_condition_alone_blocks(item):
     assert item in [i.id for i in result.failures]
 
 
-@pytest.mark.parametrize("item", sorted(set(BREAKS) - set(LATER), key=lambda k: int(k[1:])))
-def test_each_condition_alone_shows_in_the_review_comment(item):
-    """The comment's "Auto-merge:" line comes from ``review_items``: it must never say
-    "nothing holds it" while the check would hold the PR (#835)."""
-    snapshot = copy.deepcopy(green())
-    BREAKS[item](snapshot)
-    assert item in [i.id for i in review_items(snapshot) if not i.ok]
-
-
-def test_every_condition_is_tested_or_left_to_the_check():
+def test_every_condition_is_tested():
     ids = {i.id for i in evaluate(green(), at_merge=True).items}
     assert ids == set(BREAKS)
-    assert set(LATER) <= ids
 
 
 @pytest.mark.parametrize(

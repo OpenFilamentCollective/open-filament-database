@@ -171,7 +171,7 @@ def test_github_errors_mean_a_full_review(monkeypatch):
     assert applied.check("o/r", 819, HEAD)[0] is None
 
 
-def test_a_carried_review_says_so_and_keeps_its_commit():
+def test_a_carried_review_keeps_its_commit():
     result = {
         "pr": 819,
         "repo": "o/r",
@@ -183,10 +183,11 @@ def test_a_carried_review_says_so_and_keeps_its_commit():
         "model": {**review_of(REVIEWED)["model"], "cost_usd": 0, "carried_from": REVIEWED},
     }
     text = summary(result)
-    assert f"**Automated review** of `{HEAD[:7]}`" in text
     assert f"<!-- ofd-ai-review:sha={REVIEWED} -->" in text
-    assert f"AI review of `{REVIEWED[:7]}`, carried over" in text
-    assert "Outdated" not in text
+    assert "Fine." in text
+    # Neither commit is shown: carrying the review over is nothing the contributor acts on.
+    assert REVIEWED[:7] not in text.replace(REVIEWED, "") and HEAD[:7] not in text
+    assert "carried over" not in text and "Outdated" not in text
 
 
 def test_carry_reuses_the_model_pass_without_spend(monkeypatch):

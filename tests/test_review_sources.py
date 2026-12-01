@@ -9,7 +9,7 @@ script rather than by the model.
 from ofd.enrich.verify import Download, Fetcher
 from ofd.review import sources
 from ofd.review.gitdata import ChangedFile
-from ofd.review.render import ai_section
+from ofd.review.render import ai_section, job_summary
 from ofd.review.sources import collect_urls, context_section, fetch_sources
 
 FIL = "data/acme/PLA/basic/filament.json"
@@ -148,8 +148,9 @@ def test_odd_responses_never_crash_the_review():
     assert not got.ok and got.error
 
 
-def test_unreadable_sources_are_listed_by_the_script_in_the_comment():
+def test_unreadable_sources_are_listed_for_maintainers_not_in_the_comment():
     result = {
+        "pr": 1,
         "head_sha": "a" * 40,
         "model": {"summary": "Looks right.", "findings": [], "model": "m", "cost_usd": 0.01},
         "sources": [
@@ -157,7 +158,8 @@ def test_unreadable_sources_are_listed_by_the_script_in_the_comment():
             {"url": "https://acme.example/pla", "ok": False, "error": "HTTP 429; no archived copy"},
         ],
     }
-    text = ai_section(result)
+    assert "acme.example" not in ai_section(result)
+    text = job_summary(result)
     assert "Couldn't read, check by hand" in text
     assert "<https://acme.example/pla> (HTTP 429; no archived copy)" in text
     assert "tds.pdf" not in text

@@ -125,6 +125,18 @@ def test_uuid_changes_are_seen():
         assert classify(Leaf(FIL, pointer, "modify", "a", "b", "filament", "M")) == HUMAN
 
 
+def test_claiming_an_old_uuid_needs_a_maintainer_even_in_a_new_file():
+    """`moved_from` sends an old UUID's NFC tags and integrations here; nothing but a
+    maintainer can tell whether that is true."""
+    old = "1a1e7651-0000-4000-8000-000000000001"
+    added = ChangedFile("M", FIL, before={"id": "x"}, after={"id": "x", "moved_from": [old]})
+    assert [(lf.pointer, classify(lf)) for lf in diff_leaves(added)] == [("/moved_from", HUMAN)]
+    new_file = ChangedFile("A", FIL, after={"id": "x", "moved_from": [old]})
+    assert [classify(lf) for lf in diff_leaves(new_file)] == [HUMAN]
+    plain = ChangedFile("A", FIL, after={"id": "x", "moved_from": []})
+    assert [classify(lf) for lf in diff_leaves(plain)] == [NEW]
+
+
 # --- what counts as a proof -----------------------------------------------------
 
 
