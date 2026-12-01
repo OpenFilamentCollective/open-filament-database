@@ -1,6 +1,6 @@
 """Tests for spool pairing and sizes merging in ofd/merge.py, and the merge_data flow.
 
-The pairing rule is shared with the web editor (webui/src/lib/services/redirectService.ts),
+The pairing rule is shared with the web editor (webui/src/lib/utils/spoolPairing.ts),
 so these tests pin it pass by pass.
 """
 
@@ -197,9 +197,18 @@ def test_merge_sizes_appends_unpaired_spools_as_is_in_source_order():
     assert merged[2] == new[0]
 
 
-def test_merge_sizes_collapses_pass_4_spools_in_source_order():
-    merged = merge_sizes([spool(uuid="t")], [spool(gtin="111"), spool(gtin="222", note="x")])
-    # The first partner fills the gtin; the second only fills what is still a gap.
+def test_merge_sizes_appends_a_pass_4_spool_that_no_longer_fits():
+    # Both pair with the bare target in pass 4. The first fills gtin 111, after which
+    # gtin 222 is a different product: it is appended, not folded in.
+    pairs = pair_sizes([spool(uuid="t")], [spool(gtin="111"), spool(gtin="222", note="x")])
+    assert pairs == [(0, 0), (1, 0)]
+    merged = merge_sizes([spool(uuid="t")], [spool(gtin="111"), spool(gtin="222", note="x")], pairs)
+    assert merged == [spool(uuid="t", gtin="111"), spool(gtin="222", note="x")]
+    assert pairs == [(0, 0), (1, None)]
+
+
+def test_merge_sizes_still_folds_pass_4_spools_that_fit():
+    merged = merge_sizes([spool(uuid="t")], [spool(gtin="111"), spool(note="x")])
     assert merged == [spool(uuid="t", gtin="111", note="x")]
 
 

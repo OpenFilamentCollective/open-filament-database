@@ -243,16 +243,19 @@ def test_record_moved_from_after_merge_redirects_only_merged_spools(tmp_path):
 
 
 def test_record_moved_from_uses_the_merge_pairing_not_a_fresh_one(tmp_path):
-    # Both source spools collapse onto the one bare target spool (pass 4). The merge
-    # fills its gtin from the first, after which the second no longer looks compatible
-    # with it, so pairing the merged files afresh would lose U2.
+    # Both source spools pair with the one bare target spool (pass 4). The merge fills
+    # its gtin from the first; the second (gtin 222) no longer fits, so it is appended
+    # with its own uuid, and only U1 is redirected.
     target = tmp_path / "target"
     source = tmp_path / "source"
     _write(target / "sizes.json", [_spool(U3)])
     _write(source / "sizes.json", [_spool(U1, gtin="111"), _spool(U2, gtin="222")])
 
-    assert _merge_then_record(target, source) == [U1, U2]
-    assert _read(target / "sizes.json") == [_spool(U3, gtin="111", moved_from=[U1, U2])]
+    assert _merge_then_record(target, source) == [U1]
+    assert _read(target / "sizes.json") == [
+        _spool(U3, gtin="111", moved_from=[U1]),
+        _spool(U2, gtin="222"),
+    ]
 
 
 def test_record_moved_from_is_stable_when_the_merge_already_ran(tmp_path):

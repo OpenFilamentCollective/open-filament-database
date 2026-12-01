@@ -16,7 +16,7 @@ same pairing to redirect a merged-away spool's uuid to the spool it was merged
 into, so callers pass it the pairing :func:`merge_trees` recorded.
 
 The web editor implements the same pairing rule in
-``webui/src/lib/services/redirectService.ts``. Keep the two in lockstep.
+``webui/src/lib/utils/spoolPairing.ts``. Keep the two in lockstep.
 
 Safety guarantees:
 - merge_trees() raises ValueError if source and target paths overlap
@@ -88,8 +88,20 @@ def _nonblank(value: Any) -> str | None:
     return None
 
 
+def _barcode(value: Any) -> str | None:
+    """A gtin/ean value normalized for comparison.
+
+    GTIN-12 (UPC-A), GTIN-13 and GTIN-14 spellings of one code differ only in
+    leading zeros, so all-digit codes are compared without them.
+    """
+    code = _nonblank(value)
+    if code is not None and code.isdigit():
+        return code.lstrip("0") or "0"
+    return code
+
+
 def _spool_identity(size: dict) -> _SpoolIdentity:
-    barcodes = (_nonblank(size.get(field)) for field in ("gtin", "ean"))
+    barcodes = (_barcode(size.get(field)) for field in ("gtin", "ean"))
     return _SpoolIdentity(
         base=(size.get("filament_weight"), size.get("diameter")),
         refill=size.get("spool_refill") is True or size.get("container_material") == "refill",
@@ -180,12 +192,21 @@ def merge_sizes(existing: list, new: list, pairs: list[SizePair] | None = None) 
     partner (existing values win; ``uuid`` and ``moved_from`` are never copied). An
     unpaired new spool is appended as-is, keeping its own ``uuid``. Existing spools
     keep their order and index; new ones are appended in source order.
+
+    Several new spools can share one partner (the last pairing pass). Each is checked
+    against the partner as filled so far: one that no longer fits (say a bare spool
+    took GTIN 111 from the first, and the second has GTIN 222) is appended instead,
+    and ``pairs`` is updated in place so :func:`ofd.uuids.record_moved_from` keeps its
+    uuid live rather than redirecting it.
     """
     if pairs is None:
         pairs = pair_sizes(existing, new)
     result = list(existing)
-    for source_index, target_index in pairs:
+    for n, (source_index, target_index) in enumerate(pairs):
         size = new[source_index]
+        if target_index is not None and not spools_compatible(result[target_index], size):
+            target_index = None
+            pairs[n] = (source_index, None)
         if target_index is None:
             result.append(size)
         else:
