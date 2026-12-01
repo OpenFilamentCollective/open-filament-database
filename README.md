@@ -23,6 +23,7 @@ The data is free to use under MIT. If you build on it, please [credit the projec
 ## 🌍 Used by
 
 - **[SimplyPrint](https://simplyprint.io/)** — the cloud 3D-printer management platform. OFD powers SimplyPrint's material and filament database.
+- **[3D PrintForce](https://3dprintforce.com/)** — pricing and shop software for people who sell 3D prints. Uses OFD for its filament library.
 
 **Is your project using the Open Filament Database?** See [the criteria for being listed](docs/used-by.md) and [request a listing](https://github.com/OpenFilamentCollective/open-filament-database/issues/new?template=used-by-listing.yml).
 
