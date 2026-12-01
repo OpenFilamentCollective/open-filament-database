@@ -323,9 +323,7 @@ def flipflop_line(ff: dict) -> str:
     )
 
 
-def summary(
-    result: dict, previous_ai: str = "", merge_url: str = "", editor_url: str = ""
-) -> str:
+def summary(result: dict, previous_ai: str = "", merge_url: str = "", editor_url: str = "") -> str:
     lines = [
         MARKER,
         f"<!-- ofd-ai-review:spent={result.get('spent_usd', 0):.2f} -->",
