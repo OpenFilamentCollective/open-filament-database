@@ -5,5 +5,8 @@
   ],
   "id": "baby_blue",
   "name": "Baby Blue",
-  "color_hex": "#A8C6EE"
+  "color_hex": "#A8C6EE",
+  "traits": {
+    "silk": true
+  }
 }

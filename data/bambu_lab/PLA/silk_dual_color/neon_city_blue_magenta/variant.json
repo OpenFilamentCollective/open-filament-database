@@ -10,6 +10,7 @@
     "#BB22A3"
   ],
   "traits": {
+    "silk": true,
     "coextruded": true
   }
 }
