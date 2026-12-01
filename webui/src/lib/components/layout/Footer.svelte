@@ -24,8 +24,8 @@
 <footer class="border-t bg-background">
 	<div class="container mx-auto flex flex-col items-center justify-between gap-4 px-6 py-6 sm:flex-row">
 		<p class="text-sm text-muted-foreground">
-			&copy; {new Date().getFullYear()} Open Filament Collective. Open source under MIT.
-			Facilitated and maintained by
+			&copy; {new Date().getFullYear()} SimplyPrint ApS and the Open Filament Database contributors.
+			Open source under MIT, facilitated and maintained by
 			<a
 				href="https://simplyprint.io"
 				target="_blank"

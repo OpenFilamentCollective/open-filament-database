@@ -42,6 +42,6 @@ Swap `light` for `dark` or `flat` as needed. Every badge comes as SVG, PNG and P
 
 ## What the licence requires
 
-MIT only requires that the copyright and permission notice ([`LICENSE`](LICENSE)) is kept with copies of the data. The visible credit isn't a legal requirement. It's what we ask of everyone, and it's required to be [listed under "Used by"](docs/used-by.md) in our README.
+MIT only requires that the copyright and permission notice ([`LICENSE`](LICENSE)), starting "Copyright © 2025 SimplyPrint ApS and the Open Filament Database contributors", is kept with copies of the data. The visible credit isn't a legal requirement. It's what we ask of everyone, and it's required to be [listed under "Used by"](docs/used-by.md) in our README.
 
 The exports also carry `license` and `attribution` fields (in `api/v1/index.json`, `json/all.json`, the first line of `json/all.ndjson`, and the SQLite `meta` tables), so the credit travels with the data.
