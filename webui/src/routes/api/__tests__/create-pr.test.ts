@@ -64,10 +64,18 @@ vi.mock('@sveltejs/kit', () => ({
 }));
 
 import { POST } from '../github/create-pr/+server';
+import { CONTRIBUTION_TERMS_VERSION } from '$lib/contributionTerms';
+
+/** Requests agree to the current contribution terms unless a test says otherwise. */
+function withTerms(body: unknown): unknown {
+	return body && typeof body === 'object' && !('acceptedTerms' in body)
+		? { acceptedTerms: CONTRIBUTION_TERMS_VERSION, ...body }
+		: body;
+}
 
 function makeEvent(body: any): any {
 	return {
-		request: { json: async () => body },
+		request: { json: async () => withTerms(body) },
 		cookies: { get: () => 'cookie' }
 	};
 }
@@ -103,6 +111,13 @@ describe('POST /api/github/create-pr', () => {
 		const res: any = await POST(makeEvent({ changes: [{ x: 1 }] }));
 		expect(res.status).toBe(401);
 		expect(res.body.error).toMatch(/authenticated/i);
+	});
+
+	it('returns 400 when the contribution terms were not accepted', async () => {
+		const res: any = await POST(makeEvent({ changes: [{ x: 1 }], acceptedTerms: undefined }));
+		expect(res.status).toBe(400);
+		expect(res.body.error).toMatch(/contribution terms/);
+		expect(mocks.createPullRequest).not.toHaveBeenCalled();
 	});
 
 	it('returns 400 when changes is empty', async () => {
@@ -177,6 +192,8 @@ describe('POST /api/github/create-pr', () => {
 		expect(prBody).toContain('PR body');
 		expect(prBody).toContain('@octocat');
 		expect(prBody).toContain('- Updated 1 entity');
+		expect(prBody).toContain(`contribution terms`);
+		expect(prBody).toContain(`(version ${CONTRIBUTION_TERMS_VERSION})`);
 	});
 
 	it('uses default title when not provided', async () => {

@@ -60,6 +60,7 @@ import type { PrOutcome } from '$lib/server/prOutcomes';
 import type { SubmissionRecord } from '$lib/server/submissionStore';
 import { sameEmail } from '$lib/utils/email';
 import { quiet } from '$lib/server/contributorReplies';
+import { bodyRecordsAcceptance } from '$lib/contributionTerms';
 
 // --- Access ---
 
@@ -426,6 +427,9 @@ export async function resubmitReturned(opts: {
 }): Promise<ResubmitResult> {
 	const { access, pr } = opts;
 	const uuid = crypto.randomUUID();
+	// The resubmission continues the returned submission: it records the contribution terms
+	// only if the original PR did (see contributionTerms.ts).
+	const acceptedTerms = bodyRecordsAcceptance(pr.body);
 	const title = opts.title || pr.title;
 	const description = [
 		`Resubmission of #${pr.number}, which was returned for changes.`,
@@ -440,7 +444,8 @@ export async function resubmitReturned(opts: {
 			changes: opts.changes,
 			images: opts.images || {},
 			title,
-			description
+			description,
+			acceptedTerms
 		});
 		if (!result.success) throw new Error(result.error || 'Failed to create PR');
 		return {
@@ -460,7 +465,8 @@ export async function resubmitReturned(opts: {
 		changes: opts.changes,
 		images: opts.images,
 		title,
-		description
+		description,
+		acceptedTerms
 	});
 	if (!result.success) throw new Error(result.error);
 	return {

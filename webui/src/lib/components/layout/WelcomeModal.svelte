@@ -23,9 +23,8 @@
 <Modal {show} title="Welcome to the Open Filament Database" onClose={dismiss} maxWidth="lg">
 	<div class="space-y-4">
 		<p class="text-sm text-muted-foreground">
-			This is a community-driven, open-source database of 3D printing filament information, maintained by the
-			<strong class="text-foreground">Open Filament Collective</strong> and facilitated by
-			<strong class="text-foreground">SimplyPrint</strong>.
+			This is a community-driven, open-source database of 3D printing filament information, facilitated and
+			maintained by <strong class="text-foreground">SimplyPrint</strong>.
 		</p>
 
 		<div class="rounded-lg border bg-muted/30 p-4">

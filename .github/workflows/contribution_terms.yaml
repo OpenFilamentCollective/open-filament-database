@@ -1,0 +1,40 @@
+name: Contribution terms
+
+# Every pull request must show that its author accepted the contribution terms
+# (CONTRIBUTING.md): the ticked checkbox from the pull request template, or the line the
+# web editor adds after the user ticked its box. Bots are exempt. Auto-merge checks the
+# same thing (E23 in ofd/automerge/eligibility.py).
+#
+# Runs as pull_request_target, like brand_signoff.yaml: the workflow file and the script
+# both come from the base branch, so a PR can't edit the check to pass, and first-time
+# contributors' runs don't wait for approval. Safe because nothing from the PR is checked
+# out or run: the script only reads the PR description, passed in an environment variable
+# rather than into the script.
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contribution-terms-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  terms:
+    name: Contribution terms
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: ofd/contribution_terms.py
+          sparse-checkout-cone-mode: false
+
+      - name: Check the pull request description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: python3 -I ofd/contribution_terms.py

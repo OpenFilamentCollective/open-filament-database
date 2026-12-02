@@ -5,6 +5,7 @@ import { getGitHubToken, getGitHubUser } from '$lib/server/auth';
 import { env as privateEnv } from '$env/dynamic/private';
 import { createForkPR } from '$lib/server/forkPr';
 import { trackSubmission } from '$lib/server/submissionStore';
+import { acceptedCurrentTerms, CONTRIBUTION_TERMS_REQUIRED_ERROR } from '$lib/contributionTerms';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
 	const token = getGitHubToken(cookies);
@@ -17,7 +18,12 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	}
 
 	try {
-		const { changes, images, title, description } = await request.json();
+		const body = await request.json();
+		const { changes, images, title, description } = body;
+
+		if (!acceptedCurrentTerms(body)) {
+			return json({ error: CONTRIBUTION_TERMS_REQUIRED_ERROR }, { status: 400 });
+		}
 
 		if (!changes || !Array.isArray(changes) || changes.length === 0) {
 			return json({ error: 'No changes to submit' }, { status: 400 });
@@ -35,7 +41,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			changes,
 			images,
 			title,
-			description
+			description,
+			acceptedTerms: true
 		});
 
 		if (!result.success) {

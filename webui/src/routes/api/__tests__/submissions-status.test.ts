@@ -56,12 +56,14 @@ describe('POST /api/submissions/status', () => {
 		mocks.getPullRequest.mockResolvedValue({
 			merged: true,
 			state: 'closed',
-			merged_at: MERGED_AT
+			merged_at: MERGED_AT,
+			closed_at: MERGED_AT
 		});
 		const res: any = await POST(makeEvent({ prNumbers: [459] }));
 		expect(res.body.statuses[459]).toBe('merged');
 		expect(res.body.mergedAt[459]).toBe(MERGED_AT);
-		expect(mocks.updateStatus).toHaveBeenCalledWith('uuid-459', 'merged');
+		// GitHub's close time starts the email retention clock, not the time we noticed.
+		expect(mocks.updateStatus).toHaveBeenCalledWith('uuid-459', 'merged', MERGED_AT);
 	});
 
 	it('still fetches merged_at for a PR already cached as merged', async () => {

@@ -17,6 +17,7 @@ from ofd.builder.errors import BuildResult
 from ofd.builder.exporters import (
     export_api,
     export_badges,
+    export_credit_kit,
     export_csv,
     export_directory_listings,
     export_html,
@@ -267,6 +268,7 @@ def run_build(args: argparse.Namespace) -> int:
         templates_dir = Path(__file__).parent.parent / "builder" / "templates"
         config_dir = project_root / "config"
         export_html(db, str(output_dir), version, generated_at, str(templates_dir), str(config_dir))
+        export_credit_kit(str(output_dir), str(project_root / "docs" / "badges"))
     else:
         print("\n[10/12] Skipping HTML export")
 

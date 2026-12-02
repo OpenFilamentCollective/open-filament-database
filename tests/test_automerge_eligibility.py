@@ -29,7 +29,8 @@ def green() -> Snapshot:
             "draft": False,
             "mergeable": True,
             "labels": [],
-            "user": {"login": "contributor"},
+            "user": {"login": "contributor", "type": "User"},
+            "body": "- [x] I agree to the [contribution terms](https://example.com/terms)",
             "head": {"sha": SHA},
             "base": {"ref": "main", "repo": {"default_branch": "main"}},
         },
@@ -104,6 +105,7 @@ BREAKS = {
         s.raw_diff.append(("A", "000000", "100644", NEW_VARIANT)),
         s.review["model"].update(findings=[{"path": NEW_VARIANT, "severity": "error"}]),
     ),
+    "E23": _set(["pr", "body"], "No terms here."),
 }
 
 

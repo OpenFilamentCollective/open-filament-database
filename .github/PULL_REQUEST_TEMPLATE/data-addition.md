@@ -31,6 +31,9 @@
 - [ ] Verified data displays correctly in interface
 - [ ] Confirmed search/filter functionality works
 
+## Contribution terms
+- [ ] I agree to the [contribution terms](https://github.com/OpenFilamentCollective/open-filament-database/blob/main/docs/contribution-terms/v1.0.md): my contribution is MIT-licensed, SimplyPrint may also use it under other licence terms, and I'm allowed to submit it.
+
 ---
 **Related Issue:** (if applicable)
 **Additional Notes:**

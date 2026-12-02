@@ -677,11 +677,14 @@ Create a GitHub pull request from pending changes.  Requires GitHub OAuth authen
     "changes": [...],
     "images": { ... },
     "title": "Optional PR title",
-    "description": "Optional PR description"
+    "description": "Optional PR description",
+    "acceptedTerms": "1.0"
   }
   ```
 
+- **`acceptedTerms`**: required. The [contribution terms](contribution-terms/v1.0.md) version the user ticked the box for; it must be the current one (`CONTRIBUTION_TERMS_VERSION` in `src/lib/contributionTerms.ts`). The PR body records it.
 - **Response**: `{ "success": true, "prUrl": "...", "prNumber": 123 }`
+- **Error 400**: Missing or outdated `acceptedTerms`, or no changes.
 - **Error 401**: Not authenticated.
 - **Behaviour**: Forks the upstream repo (idempotent), creates a timestamped branch, builds a Git tree from changes, creates a commit, and opens a PR.
 
@@ -691,7 +694,7 @@ Create a GitHub pull request from pending changes.  Requires GitHub OAuth authen
 
 #### POST `/api/anon/submit`
 
-Submit changes through the submission bot (a GitHub App), for contributors without a GitHub account. Only available when `ANON_BOT_ENABLED=true`, and requires a SimplyPrint sign-in.
+Submit changes through the submission bot (a GitHub App), for contributors without a GitHub account. The PR doesn't show the contributor's name. Only available when `ANON_BOT_ENABLED=true`, and requires a SimplyPrint sign-in.
 
 - **Request body**:
 
@@ -701,18 +704,21 @@ Submit changes through the submission bot (a GitHub App), for contributors witho
     "images": { ... },
     "title": "Optional",
     "description": "Optional",
-    "amendUuid": "Optional: add these changes to this open submission instead of opening a new PR"
+    "amendUuid": "Optional: add these changes to this open submission instead of opening a new PR",
+    "acceptedTerms": "1.0"
   }
   ```
 
+- **`acceptedTerms`**: required, as for `/api/github/create-pr`. Checked before the rate limit.
 - **Response**: `{ "success": true, "uuid": "...", "prUrl": "...", "prNumber": 123, "amended": false }`
+- **Error 400**: Missing or outdated `acceptedTerms`, invalid JSON, or no changes.
 - **Error 401**: Not signed in with SimplyPrint, or the session expired.
 - **Error 403**: `amendUuid` belongs to a different SimplyPrint account.
 - **Error 422**: Validation errors found — includes `validation` object.
 - **Error 429**: Rate limited — includes `Retry-After` header.
 - **Rate limit**: Per-IP sliding window, default 5 submissions per hour.
-- **Branch and body**: the bot pushes `ofd-anon-<uuid>` to upstream; the PR body starts with `<!-- ofd-submission-uuid: <uuid> -->`.
-- **Privacy**: The SimplyPrint account's email is stored (Postgres `submissions` table) only to notify the contributor about their submission (merged, closed, changes requested, returned).
+- **Branch and body**: the bot pushes `ofd-anon-<uuid>` to upstream; the PR body starts with `<!-- ofd-submission-uuid: <uuid> -->` and ends with the line recording the accepted contribution terms.
+- **Privacy**: The SimplyPrint account's email is stored (Postgres `submissions` table) only to notify the contributor about their submission (merged, closed, changes requested, returned, review comments) and to check that only the same account adds to or revises it. It is cleared, with the stored changes, 6 months after the PR is merged or closed (`src/lib/server/submissionRetention.ts`).
 
 Fork PRs from `POST /api/github/create-pr` carry the same UUID marker and are tracked the same way (without an email).
 

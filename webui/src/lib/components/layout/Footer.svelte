@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { env } from '$env/dynamic/public';
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { isCloudMode, apiBaseUrl } from '$lib/stores/environment';
@@ -23,8 +24,8 @@
 <footer class="border-t bg-background">
 	<div class="container mx-auto flex flex-col items-center justify-between gap-4 px-6 py-6 sm:flex-row">
 		<p class="text-sm text-muted-foreground">
-			&copy; {new Date().getFullYear()} Open Filament Collective. Open source under MIT.
-			Facilitated by
+			&copy; {new Date().getFullYear()} SimplyPrint ApS and the Open Filament Database contributors.
+			Open source under MIT, facilitated and maintained by
 			<a
 				href="https://simplyprint.io"
 				target="_blank"
@@ -51,6 +52,7 @@
 					API
 				</a>
 			{/if}
+			<a href={resolve('/credit')} class="transition-colors hover:text-foreground">Credit &amp; badges</a>
 			<a
 				href="https://github.com/OpenFilamentCollective/open-filament-database/issues"
 				target="_blank"

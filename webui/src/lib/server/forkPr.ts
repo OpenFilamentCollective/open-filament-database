@@ -19,6 +19,7 @@ import {
 } from '$lib/server/github';
 import { buildTreeItems, buildChangesSummary, explainEmptyTree } from '$lib/server/prBuilder';
 import { buildUuidComment } from '$lib/server/anonBot';
+import { CONTRIBUTION_TERMS_PR_LINE } from '$lib/contributionTerms';
 
 export interface ForkPrInput {
 	uuid: string;
@@ -27,6 +28,8 @@ export interface ForkPrInput {
 	images?: Record<string, any>;
 	title?: string;
 	description?: string;
+	/** The submitter accepted the contribution terms; the PR body records it. */
+	acceptedTerms?: boolean;
 }
 
 export type ForkPrResult =
@@ -44,7 +47,8 @@ export function buildForkPrBody(
 	uuid: string,
 	login: string,
 	description: string | undefined,
-	changes: any[]
+	changes: any[],
+	acceptedTerms = false
 ): string {
 	return [
 		buildUuidComment(uuid),
@@ -53,7 +57,8 @@ export function buildForkPrBody(
 		'## Changes',
 		buildChangesSummary(changes),
 		'',
-		`*Submitted by @${login} via the OFD web editor*`
+		`*Submitted by @${login} via the OFD web editor*`,
+		...(acceptedTerms ? [CONTRIBUTION_TERMS_PR_LINE] : [])
 	].join('\n');
 }
 
@@ -128,7 +133,7 @@ export async function createForkPR(token: string, input: ForkPrInput): Promise<F
 		`${fork.owner}:${branchName}`,
 		'main',
 		prTitle,
-		buildForkPrBody(input.uuid, input.login, input.description, changes)
+		buildForkPrBody(input.uuid, input.login, input.description, changes, input.acceptedTerms)
 	);
 
 	return {

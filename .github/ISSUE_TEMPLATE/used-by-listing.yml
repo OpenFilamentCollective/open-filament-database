@@ -1,0 +1,81 @@
+name: Get listed under "Used by"
+description: Your project uses the Open Filament Database and you'd like it listed in the README
+title: '[USED BY] '
+labels: ['used-by']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for building on the Open Filament Database! The "Used by" list is for projects
+        that ship OFD data today, credit it visibly, and invite their users to contribute.
+        Please read the [criteria](https://github.com/OpenFilamentCollective/open-filament-database/blob/main/docs/used-by.md)
+        first. Requests for cross-promotion, or for projects that don't integrate OFD yet, will be closed.
+
+  - type: input
+    id: name
+    attributes:
+      label: Project name
+    validations:
+      required: true
+
+  - type: input
+    id: url
+    attributes:
+      label: Project URL
+      description: Where people can find or use the project.
+      placeholder: https://example.com/
+    validations:
+      required: true
+
+  - type: input
+    id: summary
+    attributes:
+      label: One-line description
+      description: >
+        What the project is, and what it uses OFD for. Factual, under about 150 characters.
+        This is the text we'll use in the README.
+      placeholder: Spool inventory app for print farms; uses OFD for its filament picker and colour data.
+    validations:
+      required: true
+
+  - type: textarea
+    id: usage
+    attributes:
+      label: How does the project use OFD data?
+      description: Which data (brands, filaments, variants, stores…) and which export (API, JSON, SQLite, Spoolman catalog, OrcaSlicer presets…).
+    validations:
+      required: true
+
+  - type: textarea
+    id: credit
+    attributes:
+      label: Where is OFD credited?
+      description: >
+        A link to the page and/or a screenshot showing the visible credit and link to
+        openfilamentdatabase.org. Drag images straight into this box.
+    validations:
+      required: true
+
+  - type: textarea
+    id: contribute
+    attributes:
+      label: Where are users invited to contribute?
+      description: A link and/or screenshot showing where users are pointed to openfilamentdatabase.org to add or fix data.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: criteria
+    attributes:
+      label: Criteria
+      options:
+        - label: The OFD integration is released and publicly available today.
+          required: true
+        - label: OFD is credited where users can see it, with a link to openfilamentdatabase.org.
+          required: true
+        - label: Users are invited to contribute to OFD.
+          required: true
+        - label: Any redistributed copies of the data keep the MIT copyright and permission notice.
+          required: true
+        - label: I understand the entry is removed if these stop being true.
+          required: true

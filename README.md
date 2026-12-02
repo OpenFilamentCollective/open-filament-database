@@ -5,13 +5,22 @@
   <img src="docs/img/badges/filaments.svg">
   <img src="docs/img/badges/variants.svg">
   <img src="docs/img/badges/stores.svg">
+  <a href="https://simplyprint.io/"><img src="https://img.shields.io/badge/facilitated_%26_maintained_by-SimplyPrint-blue"></a>
 </div>
 
 # Open Filament Database
 
-An open, community-maintained database of 3D-printing filaments — brands, materials, filament product lines, colour variants, spool sizes, and the stores that sell them. Hosted by the **Open Filament Collective**, currently facilitated by SimplyPrint.
+**The open, community-driven database of 3D-printing filaments, facilitated and maintained by [SimplyPrint](https://simplyprint.io/).**
 
-The data is free to use under MIT — slicers, print farm software, NFC spool tags ([OpenPrintTag](https://specs.openprinttag.org/)), inventory apps, and price-comparison tools can all read it directly.
+Filament data has always been scattered. Every slicer, print-farm tool, spool manager and NFC-tag project kept its own partial, hand-copied list; manufacturer specs lived in PDFs and shop pages; and the same mistake had to be fixed in a dozen places. The Open Filament Database puts it in one place: brands, materials, filament product lines, colour variants, spool sizes, specs, and the stores that sell them.
+
+OFD is facilitated and maintained by the SimplyPrint team, and it's the main driver behind the material database in the [SimplyPrint](https://simplyprint.io/) platform. We chose to open-source it and make it community-driven so that slicers, printer software, spool managers, NFC tag formats ([OpenPrintTag](https://specs.openprinttag.org/)) and anyone else can build on the same data, and every correction made by anyone benefits everyone.
+
+The SimplyPrint team does the work that keeps it running: we develop and host the cloud editor, the API and the validation tooling, keep contributing as easy as possible (no GitHub account needed), and check every contribution: automated checks and an AI review on all of them, and our own reviewers on most.
+
+> ✍️ **Missing a filament, or spotted a mistake? [Add or fix it in the editor](https://openfilamentdatabase.org/)**: no install and no GitHub account needed.
+
+The data is free to use under MIT and powers [SimplyPrint, 3D PrintForce and more](#-used-by). If you build on it, please [credit the project and point your users here to contribute](ATTRIBUTION.md); the more people add to it, the better it gets for everyone.
 
 ---
 
@@ -19,14 +28,16 @@ The data is free to use under MIT — slicers, print farm software, NFC spool ta
 
 The fastest way to add, fix, or correct data is the cloud editor — no install required:
 
-> 👉 **<http://openfilamentdatabase.org/>**
+> 👉 **<https://openfilamentdatabase.org/>**
 
 Browse brands → materials → filaments → variants → sizes, edit fields, upload logos, and submit your changes as a pull request straight from the browser. The editor validates schema, logos, and store references in-page before submitting, so most mistakes are caught up front.
 
 You can sign in two ways:
 
 - **GitHub** — your edits become a pull request opened **from your own fork**, attributed to you on your GitHub profile.
-- **SimplyPrint** — your edits become a pull request opened by our **bot account**, with attribution back to you in the PR body. No GitHub account needed. Rate-limited per IP (default 5 submissions/hour).
+- **SimplyPrint** — your edits become a pull request opened by our **bot account**, without your name, and you get an email when it's merged, closed or needs changes. No GitHub account needed. Rate-limited per IP (default 5 submissions/hour).
+
+By submitting, you agree to the [contribution terms](CONTRIBUTING.md#contribution-terms): your contribution is MIT-licensed, SimplyPrint may also use it under other licence terms, and you're allowed to submit it. Every contribution is checked automatically. Most are reviewed by our team; some data changes merge automatically once every check passes.
 
 ### Editing locally instead
 
@@ -50,8 +61,37 @@ For [Spoolman](https://github.com/Donkie/Spoolman) users there is a **[ready-mad
 
 ---
 
+## 🙌 Crediting the project
+
+Using the Open Filament Database? Please credit it where the data is used, or in your website's footer, like:
+
+> Filament data from [Open Filament Database](https://openfilamentdatabase.org)
+
+Or use a badge:
+
+[![Filament data from Open Filament Database](docs/badges/ofd-badge-light.svg)](https://openfilamentdatabase.org)
+
+Badges, snippets, an iframe embed and downloads are in the **[credit kit](https://openfilamentdatabase.org/credit)**. See [ATTRIBUTION.md](ATTRIBUTION.md) for details.
+
+---
+
+## 🌍 Used by
+
+- **[SimplyPrint](https://simplyprint.io/)** — the cloud 3D-printer management platform. OFD powers SimplyPrint's material and filament database.
+- **[3D PrintForce](https://3dprintforce.com/)** — pricing and shop software for people who sell 3D prints. Uses OFD for its filament library.
+- **[RollCall](https://github.com/sirmeili/rollcall)** — self-hosted Bambu Lab filament inventory with RFID scanning. Uses OFD for its filament catalog.
+- **[Spool Programmer](https://apps.apple.com/us/app/spool-programmer/id6753324939)** — iOS app for programming Anycubic RFID spool tags. Imports filament profiles from OFD.
+- **[SpoolHub](https://github.com/spoolhub/spoolhub)** — self-hosted filament management system. Uses OFD to add brands and filaments.
+
+**Is your project using the Open Filament Database?** See [the criteria for being listed](docs/used-by.md) and [request a listing](https://github.com/OpenFilamentCollective/open-filament-database/issues/new?template=used-by-listing.yml).
+
+---
+
 ## 📚 More documentation
 
+- [Contributing guide and contribution terms](CONTRIBUTING.md) — how to contribute, and the terms that apply
+- [Attribution guide](ATTRIBUTION.md) — how to credit OFD, with badges and snippets ([credit kit](https://openfilamentdatabase.org/credit))
+- [Getting listed under "Used by"](docs/used-by.md) — criteria and how to apply
 - [WebUI guide](docs/webui.md) — features, modes, configuration
 - [OrcaSlicer guide](docs/orcaslicer.md) — downloading and importing the generated filament presets
 - [Spoolman guide](docs/spoolman.md) — using the database as Spoolman's external filament catalog
@@ -65,12 +105,13 @@ For [Spoolman](https://github.com/Donkie/Spoolman) users there is a **[ready-mad
 
 ## 📜 License
 
-MIT. See [`LICENSE`](LICENSE). The data is free to use, redistribute, and embed in commercial products; attribution is appreciated but not required.
+MIT. See [`LICENSE`](LICENSE). The data is free to use, redistribute, and embed in commercial products. The licence requires that the copyright and permission notice is kept with copies of the data; on top of that, we ask everyone who uses OFD in a public product to [credit it](ATTRIBUTION.md).
+
+Logos aren't covered by the MIT licence, and nothing in OFD gives anyone rights in trademarks such as brand names. Logos and trademarks belong to their owners and are included only to identify brands and their products.
 
 ---
 
 ## 🔗 Related projects
 
 - [OpenPrintTag spec](https://specs.openprinttag.org/) — NFC data format that consumes OFD UUIDs
-- [`slicer-profiles-db`](https://github.com/SimplyPrint/slicer-profiles-db) — separate repo mapping OFD filaments to slicer profiles
-- [SimplyPrint](https://simplyprint.io/) — 3D printer management platform; facilitator of the Open Filament Collective
+- [`slicer-profiles-db`](https://github.com/SimplyPrint/slicer-profiles-db) — SimplyPrint's companion repo mapping OFD filaments to slicer profiles

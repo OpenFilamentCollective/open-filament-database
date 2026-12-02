@@ -9,6 +9,7 @@ import lzma
 import sqlite3
 from pathlib import Path
 
+from ..attribution import attribution_meta_rows
 from ..models import Database
 from ..serialization import insert_entities
 
@@ -264,6 +265,7 @@ def export_sqlite(db: Database, output_dir: str, version: str, generated_at: str
     # Insert metadata
     cursor.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("version", version))
     cursor.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("generated_at", generated_at))
+    cursor.executemany("INSERT INTO meta (key, value) VALUES (?, ?)", attribution_meta_rows())
 
     # Insert all entities using PRAGMA-driven column matching
     insert_entities(cursor, db.brands, "brand")

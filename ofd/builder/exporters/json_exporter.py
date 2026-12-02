@@ -6,6 +6,7 @@ import gzip
 import json
 from pathlib import Path
 
+from ..attribution import attribution_fields
 from ..models import Database
 from ..serialization import entity_to_dict
 
@@ -15,6 +16,7 @@ def database_to_dict(db: Database, version: str, generated_at: str) -> dict:
     return {
         "version": version,
         "generated_at": generated_at,
+        **attribution_fields(),
         "brands": [entity_to_dict(b) for b in db.brands],
         "materials": [entity_to_dict(m) for m in db.materials],
         "filaments": [entity_to_dict(f) for f in db.filaments],
@@ -53,7 +55,12 @@ def export_ndjson(db: Database, output_dir: str, version: str, generated_at: str
     ndjson_path = output_path / "all.ndjson"
     with open(ndjson_path, "w", encoding="utf-8") as f:
         # Write metadata line
-        meta = {"_type": "meta", "version": version, "generated_at": generated_at}
+        meta = {
+            "_type": "meta",
+            "version": version,
+            "generated_at": generated_at,
+            **attribution_fields(),
+        }
         f.write(json.dumps(meta, ensure_ascii=False) + "\n")
 
         # Write each entity type

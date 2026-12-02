@@ -2,6 +2,7 @@
 	import { Button, LoadingSpinner, FixHint } from '$lib/components/ui';
 	import { isAuthenticated, currentUser, isSpAuthenticated, currentSpUser, authStore } from '$lib/stores/auth';
 	import type { SubmittedEntry } from '$lib/types/changes';
+	import { CONTRIBUTION_TERMS_URL, CONTRIBUTION_TERMS_VERSION } from '$lib/contributionTerms';
 	import { openConflicts, type ActiveRevision } from '$lib/stores/revision';
 	import { changeStore } from '$lib/stores/changes';
 
@@ -14,9 +15,10 @@
 		validationErrorCount: number;
 		validationWarningCount: number;
 		onSubmitSimplyPrint: (
-			amendUuid?: string
+			amendUuid: string | undefined,
+			acceptedTerms: string
 		) => Promise<{ success: boolean; message: string; uuid?: string; prUrl?: string; amended?: boolean }>;
-		onSubmitGitHub: (title: string, description: string) => Promise<{ success: boolean; message: string; prUrl?: string }>;
+		onSubmitGitHub: (title: string, description: string, acceptedTerms: string) => Promise<{ success: boolean; message: string; prUrl?: string }>;
 		onClose: () => void;
 		initialMethod?: SubmitMethod;
 		/**
@@ -79,6 +81,9 @@
 	// out-of-order merges that repeat submissions on the same paths produce.
 	let addToExisting = $state(true);
 
+	// Both submit paths require agreeing to the contribution terms (CONTRIBUTING.md).
+	let agreedToTerms = $state(false);
+
 	// Form fields (GitHub only)
 	let prTitle = $state('');
 	let prDescription = $state('');
@@ -96,18 +101,23 @@
 	}
 
 	async function handleSubmit() {
+		// New submissions need the terms box. A revision continues a submission that already
+		// went through it, so the revision step has none (see contributionTerms.ts).
+		const isRevision = !!(revision && onSubmitRevision);
+		if (!isRevision && !agreedToTerms) return;
 		submitting = true;
 		result = null;
 
 		try {
-			if (revision && onSubmitRevision) {
-				result = await onSubmitRevision(revisionNote);
+			if (isRevision) {
+				result = await onSubmitRevision!(revisionNote);
 			} else if (method === 'simplyprint') {
 				result = await onSubmitSimplyPrint(
-					canAmend && addToExisting ? amendTarget!.uuid : undefined
+					canAmend && addToExisting ? amendTarget!.uuid : undefined,
+					CONTRIBUTION_TERMS_VERSION
 				);
 			} else {
-				result = await onSubmitGitHub(prTitle, prDescription);
+				result = await onSubmitGitHub(prTitle, prDescription, CONTRIBUTION_TERMS_VERSION);
 			}
 
 			if (result?.success) {
@@ -128,6 +138,20 @@
 
 	let hasValidationErrors = $derived(validationStatus === 'complete' && !validationIsValid);
 </script>
+
+{#snippet termsCheckbox()}
+	<label class="flex cursor-pointer items-start gap-2 text-sm">
+		<input type="checkbox" bind:checked={agreedToTerms} class="mt-0.5" />
+		<span>
+			I agree to the
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- external link to the terms -->
+			<a href={CONTRIBUTION_TERMS_URL} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline"
+				>contribution terms</a
+			><!-- eslint-enable svelte/no-navigation-without-resolve -->: my contribution is MIT-licensed, SimplyPrint may also use it under other licence terms, and I'm
+			allowed to submit it.
+		</span>
+	</label>
+{/snippet}
 
 <div class="flex h-full flex-col">
 	{#if step === 'revision' && revision}
@@ -357,7 +381,15 @@
 						<p class="text-sm text-muted-foreground">Your changes will be submitted anonymously as a pull request to the database. A maintainer will review and merge them.</p>
 
 						<div class="rounded-md border border-muted bg-muted/30 p-3 text-xs text-muted-foreground">
-							<p>By submitting, you agree that the email address associated with your SimplyPrint account will be used solely to notify you about the status of this submission (e.g. merged, closed, or changes requested). Your email is stored securely and is not shared with third parties.</p>
+							<p>
+								We use the email address on your SimplyPrint account to tell you when this submission is merged,
+								closed or needs changes, and to let you add to it later. It isn't published, and we delete it 6 months
+								after the pull request is merged or closed. See SimplyPrint's
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- external link -->
+								<a href="https://simplyprint.io/legal/privacy" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline"
+									>privacy policy</a
+								><!-- eslint-enable svelte/no-navigation-without-resolve -->. Your changes are public.
+							</p>
 						</div>
 					</div>
 
@@ -367,7 +399,8 @@
 								{result.message}
 							</div>
 						{/if}
-						<Button onclick={handleSubmit} variant="primary" size="md" class="w-full" disabled={submitting}>
+						{@render termsCheckbox()}
+						<Button onclick={handleSubmit} variant="primary" size="md" class="w-full" disabled={submitting || !agreedToTerms}>
 							{#if submitting}
 								<LoadingSpinner />
 								Submitting...
@@ -456,7 +489,12 @@
 								{result.message}
 							</div>
 						{/if}
-						<Button onclick={handleSubmit} variant="primary" size="md" class="w-full" disabled={submitting}>
+						<p class="text-xs text-muted-foreground">
+							The pull request, including its title and description, is public and opened under your GitHub
+							account.
+						</p>
+						{@render termsCheckbox()}
+						<Button onclick={handleSubmit} variant="primary" size="md" class="w-full" disabled={submitting || !agreedToTerms}>
 							{#if submitting}
 								<LoadingSpinner />
 								Creating Pull Request...

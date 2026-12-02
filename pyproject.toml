@@ -6,7 +6,8 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
-    { name = "Open Filament Collective" }
+    { name = "SimplyPrint ApS" },
+    { name = "Open Filament Database contributors" }
 ]
 keywords = ["filament", "3d-printing", "database", "cli"]
 classifiers = [

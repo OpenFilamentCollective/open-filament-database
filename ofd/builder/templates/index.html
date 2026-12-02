@@ -44,11 +44,11 @@
     <main class="content">
         <div class="hero">
             <h1>Open Filament Database</h1>
-            <p>A community-maintained database of 3D printing filaments, available as static JSON, CSV, and SQLite. Contribute via the web editor or use the API directly.</p>
+            <p>A community-maintained database of 3D printing filaments, facilitated and maintained by <a href="https://simplyprint.io">SimplyPrint</a>. Available as static JSON, CSV, and SQLite under the MIT licence. Contribute via the web editor or use the API directly.</p>
             <div class="hero-links">
                 <a href="https://github.com/OpenFilamentCollective/open-filament-database" class="hero-link">Source Repository</a>
                 <a href="api/v1/index.json" class="hero-link">API Root</a>
-                <a href="https://editor.openfilamentdatabase.org" class="hero-link">Web Editor</a>
+                <a href="https://openfilamentdatabase.org" class="hero-link">Web Editor</a>
             </div>
             <span class="hero-version">v<VERSION/></span>
         </div>
@@ -153,7 +153,7 @@
             </header>
             <div class="view-content">
                 <h3>curl</h3>
-<pre class="code-block"><code><span class="cmd">curl</span> https://openfilamentcollective.github.io/open-filament-database/api/v1/brands/index.json</code></pre>
+<pre class="code-block"><code><span class="cmd">curl</span> https://api.openfilamentdatabase.org/api/v1/brands/index.json</code></pre>
 
                 <h3>JavaScript</h3>
 <pre class="code-block"><code><span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(<span class="str">'/api/v1/brands/index.json'</span>);
@@ -165,6 +165,17 @@ console.<span class="fn">log</span>(<span class="str">`<span class="var">${data.
 brands = requests.<span class="fn">get</span>(<span class="str">'/api/v1/brands/index.json'</span>).<span class="fn">json</span>()
 <span class="kw">for</span> b <span class="kw">in</span> brands[<span class="str">'brands'</span>]:
     <span class="fn">print</span>(<span class="str">f"<span class="var">{b['name']}</span>: <span class="var">{b['material_count']}</span> materials"</span>)</code></pre>
+            </div>
+        </section>
+
+        <section class="view">
+            <header class="view-header">
+                <h2>Using this data? Please credit it</h2>
+            </header>
+            <div class="view-content">
+                <p>The data is free to use under MIT, including commercially. If you use it in anything public, we ask that you show where it comes from and invite your users to contribute, so the database keeps growing for everyone. Badges, an iframe embed and downloads are in the <a href="https://openfilamentdatabase.org/credit">credit kit</a>.</p>
+<pre class="code-block"><code>Filament data from &lt;a href="https://openfilamentdatabase.org"&gt;Open Filament Database&lt;/a&gt;</code></pre>
+                <p><a href="https://openfilamentdatabase.org/credit"><img src="credit/ofd-badge-light.svg" alt="Filament data from Open Filament Database"></a></p>
             </div>
         </section>
 
@@ -184,6 +195,8 @@ brands = requests.<span class="fn">get</span>(<span class="str">'/api/v1/brands/
         <a href="https://github.com/OpenFilamentCollective/open-filament-database">GitHub</a>
         <a href="manifest.json">Manifest</a>
         <a href="api/v1/index.json">API Root</a>
+        <a href="https://openfilamentdatabase.org/credit">Credit kit</a>
+        <a href="https://simplyprint.io">Facilitated and maintained by SimplyPrint</a>
     </footer>
 </body>
 </html>

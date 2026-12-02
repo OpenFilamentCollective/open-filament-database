@@ -19,6 +19,7 @@ import {
 import { getInstallationToken } from '$lib/server/githubApp';
 import { buildTreeItems, buildChangesSummary, explainEmptyTree } from '$lib/server/prBuilder';
 import { generateChangeTitle } from '$lib/utils/changeTitleGenerator';
+import { CONTRIBUTION_TERMS_PR_LINE } from '$lib/contributionTerms';
 import type { EntityChange } from '$lib/types/changes';
 
 // --- Types ---
@@ -29,6 +30,8 @@ export interface AnonSubmission {
 	images: Record<string, any>;
 	title?: string;
 	description?: string;
+	/** The submitter accepted the contribution terms; the PR body records it. */
+	acceptedTerms?: boolean;
 }
 
 export interface AnonSubmissionResult {
@@ -74,7 +77,12 @@ export function anonBranchName(uuid: string): string {
  * amends — `api/webhooks/github` reads it back with `extractUuidFromBody` to route merge
  * and close events to the right submission.
  */
-function buildPrBody(uuid: string, description: string | undefined, changes: any[]): string {
+function buildPrBody(
+	uuid: string,
+	description: string | undefined,
+	changes: any[],
+	acceptedTerms: boolean
+): string {
 	const via = publicEnv.PUBLIC_WRAPPER_NAME || 'the OFD web editor';
 
 	return [
@@ -84,7 +92,8 @@ function buildPrBody(uuid: string, description: string | undefined, changes: any
 		'## Changes',
 		buildChangesSummary(changes),
 		'',
-		`*Submitted via ${via}*`
+		`*Submitted via ${via}*`,
+		...(acceptedTerms ? [CONTRIBUTION_TERMS_PR_LINE] : [])
 	].join('\n');
 }
 
@@ -181,7 +190,8 @@ export async function amendAnonPR(
 	//    which would otherwise end up naming the last batch while the body lists them all.
 	const updated = await updatePullRequest(token, upstreamOwner, upstreamRepo, amendment.prNumber, {
 		title: generateChangeTitle(amendment.allChanges as EntityChange[]),
-		body: buildPrBody(amendment.uuid, amendment.description, amendment.allChanges)
+		// Amends only come from /api/anon/submit, which checked the terms.
+		body: buildPrBody(amendment.uuid, amendment.description, amendment.allChanges, true)
 	});
 
 	return {
@@ -243,7 +253,12 @@ export async function createAnonPR(submission: AnonSubmission): Promise<AnonSubm
 	await updateRef(token, upstreamOwner, upstreamRepo, branchName, commitSha);
 
 	// 6. Build PR body with UUID comment
-	const prBody = buildPrBody(submission.uuid, submission.description, submission.changes);
+	const prBody = buildPrBody(
+		submission.uuid,
+		submission.description,
+		submission.changes,
+		submission.acceptedTerms ?? false
+	);
 
 	// 7. Create PR (head is just branch name — no fork prefix needed)
 	const pr = await createPullRequest(

@@ -82,7 +82,7 @@ export interface EmailContent {
 const BRAND = '#3784e1';
 
 const FOOTER_TEXT =
-	'You received this email because you submitted changes via SimplyPrint and consented to email notifications.';
+	'You received this email because you submitted changes to the Open Filament Database with your SimplyPrint account.';
 
 export function escapeHtml(text: string): string {
 	return text

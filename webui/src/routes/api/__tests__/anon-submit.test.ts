@@ -55,10 +55,18 @@ vi.mock('@sveltejs/kit', () => ({
 }));
 
 import { POST } from '../anon/submit/+server';
+import { CONTRIBUTION_TERMS_VERSION } from '$lib/contributionTerms';
+
+/** Requests agree to the current contribution terms unless a test says otherwise. */
+function withTerms(body: unknown): unknown {
+	return body && typeof body === 'object' && !('acceptedTerms' in body)
+		? { acceptedTerms: CONTRIBUTION_TERMS_VERSION, ...body }
+		: body;
+}
 
 function makeEvent(body: any, opts: { ip?: string } = {}): any {
 	return {
-		request: { json: async () => body },
+		request: { json: async () => withTerms(body) },
 		cookies: { get: () => 'cookie-value' },
 		getClientAddress: () => opts.ip ?? '127.0.0.1'
 	};
@@ -285,6 +293,21 @@ describe('POST /api/anon/submit', () => {
 		} as any);
 		expect(res.status).toBe(400);
 		expect(res.body.error).toMatch(/Invalid JSON/);
+	});
+
+	it('returns 400 when the contribution terms were not accepted', async () => {
+		const res: any = await POST(makeEvent({ changes: [{ x: 1 }], acceptedTerms: undefined }));
+		expect(res.status).toBe(400);
+		expect(res.body.error).toMatch(/contribution terms/);
+		expect(mocks.createAnonPR).not.toHaveBeenCalled();
+		// Checked before the rate limit, so a stale tab doesn't use up a submission.
+		expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+	});
+
+	it('returns 400 when an outdated version of the terms was accepted', async () => {
+		const res: any = await POST(makeEvent({ changes: [{ x: 1 }], acceptedTerms: '0.9' }));
+		expect(res.status).toBe(400);
+		expect(res.body.error).toMatch(/contribution terms/);
 	});
 
 	it('returns 400 when changes array is empty', async () => {

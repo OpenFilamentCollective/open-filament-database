@@ -5,7 +5,7 @@ name: Auto-merge
 # proven against the brand's own website. All logic is in ofd/automerge/; locally:
 # `python -m ofd automerge evaluate --pr <N>`.
 #
-# HOW A PR QUALIFIES (the full E1-E22 checklist is in ofd/automerge/eligibility.py and
+# HOW A PR QUALIFIES (the full E1-E23 checklist is in ofd/automerge/eligibility.py and
 # on every PR's `Auto-merge` check)
 #
 #   - additions have the lowest bar: new files anywhere under data/ or stores/ (brands,
@@ -22,6 +22,7 @@ name: Auto-merge
 #   - no proven contradiction, no check finding or flip-flop, every
 #     required check green, brand not claimed (ofd/brand_claims.json), no sustainability
 #     data, no changes requested;
+#   - the author accepted the contribution terms (CONTRIBUTING.md);
 #   - it stayed eligible at the same commit for an hour. A `hold` label, a push, or
 #     marking the PR as a draft stops the clock.
 #
@@ -61,7 +62,9 @@ on:
     workflows: [ AI review ]
     types: [ completed ]
   pull_request_target:
-    types: [ labeled, unlabeled, converted_to_draft, ready_for_review ]
+    # `edited`: ticking the contribution-terms box (E23) only changes the description,
+    # which makes no commit and no new AI review; only description edits re-evaluate.
+    types: [ labeled, unlabeled, converted_to_draft, ready_for_review, edited ]
   schedule:
     - cron: "*/10 18-23 * * *"
     - cron: "*/10 0-4 * * *"
@@ -110,6 +113,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR_EVENT: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          BODY_CHANGED: ${{ github.event.changes.body != null }}
           PR_INPUT: ${{ inputs.pr }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           LABEL: ${{ github.event.label.name }}
@@ -119,6 +124,7 @@ jobs:
             schedule) stop "Sweep run." ;;
             workflow_dispatch) [ -n "$PR_INPUT" ] || stop "Sweep run."; pr="$PR_INPUT" ;;
             pull_request_target)
+              [ "$ACTION" != edited ] || [ "$BODY_CHANGED" = true ] || stop "Only the title or base changed."
               # The bot's own label, set or removed by an evaluation: nothing new to judge.
               [ "$LABEL" != auto-merge ] || stop "The auto-merge label itself changed."
               pr="$PR_EVENT" ;;
