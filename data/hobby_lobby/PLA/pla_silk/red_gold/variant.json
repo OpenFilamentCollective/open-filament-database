@@ -1,0 +1,11 @@
+{
+  "id": "red_gold",
+  "name": "Red Gold",
+  "color_hex": [
+    "#C41E3A",
+    "#D4AF37"
+  ],
+  "traits": {
+    "silk": true
+  }
+}

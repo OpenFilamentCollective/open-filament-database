@@ -1,0 +1,12 @@
+{
+  "id": "red_blue_green",
+  "name": "Red Blue Green",
+  "color_hex": [
+    "#DC3278",
+    "#00A896",
+    "#4169E1"
+  ],
+  "traits": {
+    "silk": true
+  }
+}

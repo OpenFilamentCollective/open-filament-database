@@ -1,7 +1,7 @@
 {
-  "uuid": "a968d13a-b02e-4086-9b10-c813f4a46e4c",
   "id": "pla",
   "name": "PLA",
+  "uuid": "a968d13a-b02e-4086-9b10-c813f4a46e4c",
   "diameter_tolerance": 0.02,
   "density": 1.24,
   "min_print_temperature": 200,
