@@ -725,7 +725,7 @@ All configuration is via environment variables.  See `.env.example` for the full
 | `PUBLIC_GITHUB_CLIENT_ID` | For PRs | GitHub OAuth App client ID |
 | `GITHUB_CLIENT_SECRET` | For PRs | GitHub OAuth App secret |
 | `GITHUB_REDIRECT_URI` | For PRs | OAuth callback URL |
-| `GITHUB_UPSTREAM_OWNER` | For PRs | Upstream repo owner (default: `OpenFilamentCollective`) |
+| `GITHUB_UPSTREAM_OWNER` | For PRs | Upstream repo owner (default: `SimplyPrint`) |
 | `GITHUB_UPSTREAM_REPO` | For PRs | Upstream repo name (default: `open-filament-database`) |
 
 ### Anonymous Bot

@@ -9,7 +9,7 @@ import json
 import subprocess
 from typing import Any
 
-DEFAULT_REPO = "OpenFilamentCollective/open-filament-database"
+DEFAULT_REPO = "SimplyPrint/open-filament-database"
 
 
 class GitHubError(RuntimeError):

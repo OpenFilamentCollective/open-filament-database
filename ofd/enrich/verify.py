@@ -29,7 +29,7 @@ from ofd.validation.data_quality import is_storefront_root
 
 USER_AGENT = (
     "Mozilla/5.0 (compatible; OpenFilamentDatabase-enrich/1.0; "
-    "+https://github.com/OpenFilamentCollective/open-filament-database)"
+    "+https://github.com/SimplyPrint/open-filament-database)"
 )
 MAX_BYTES = 15 * 1024 * 1024
 TIMEOUT = 25

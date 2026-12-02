@@ -73,7 +73,7 @@
 			Temperatures, density and diameter from this database; everything else is inherited from
 			OrcaSlicer's generic profile.
 			<a
-				href="https://github.com/OpenFilamentCollective/open-filament-database/blob/main/docs/orcaslicer.md"
+				href="https://github.com/SimplyPrint/open-filament-database/blob/main/docs/orcaslicer.md"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="underline underline-offset-2"

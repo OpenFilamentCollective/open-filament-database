@@ -11,7 +11,7 @@ export const CONTRIBUTION_TERMS_VERSION = '1.0';
 
 /** Links to the text of this exact version, which never changes. */
 export const CONTRIBUTION_TERMS_URL =
-	'https://github.com/OpenFilamentCollective/open-filament-database/blob/main/docs/contribution-terms/v1.0.md';
+	'https://github.com/SimplyPrint/open-filament-database/blob/main/docs/contribution-terms/v1.0.md';
 
 export const CONTRIBUTION_TERMS_REQUIRED_ERROR =
 	'Please accept the contribution terms before submitting. If you already did, reload the page and try again.';

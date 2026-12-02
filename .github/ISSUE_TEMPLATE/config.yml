@@ -9,5 +9,5 @@ contact_links:
     url: https://api.openfilamentdatabase.org/
     about: Endpoint shapes, bulk downloads (JSON / NDJSON / SQLite / CSV) and examples.
   - name: 📚 Contributor guides
-    url: https://github.com/OpenFilamentCollective/open-filament-database/tree/main/docs
+    url: https://github.com/SimplyPrint/open-filament-database/tree/main/docs
     about: Editing locally, validation, manual JSON editing, and the git workflow.

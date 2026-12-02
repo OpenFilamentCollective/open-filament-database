@@ -126,7 +126,7 @@ Each zip contains one `.json` per filament, named exactly as the preset appears 
 - **The preset references a base your OrcaSlicer doesn't have.** Every preset inherits from a `Generic … @System` profile in OrcaSlicer's built-in *OrcaFilamentLibrary*. If your install predates the one it names, update OrcaSlicer.
 - **You hand-edited the file.** A user preset must not contain `type`, `instantiation`, `compatible_printers`, `setting_id` or `filament_id` — those mark it as a *system* profile, and OrcaSlicer rejects it silently with exactly this message. See [where the values come from](#where-the-values-come-from) for the envelope these files use.
 
-If a freshly downloaded preset still fails, please [open an issue](https://github.com/OpenFilamentCollective/open-filament-database/issues) with your OrcaSlicer version and the file.
+If a freshly downloaded preset still fails, please [open an issue](https://github.com/SimplyPrint/open-filament-database/issues) with your OrcaSlicer version and the file.
 
 ---
 

@@ -5,7 +5,7 @@ Keeps the credit request travelling with the data, so anyone who downloads
 an export sees where it came from and how to give back. See ATTRIBUTION.md.
 """
 
-REPO_URL = "https://github.com/OpenFilamentCollective/open-filament-database"
+REPO_URL = "https://github.com/SimplyPrint/open-filament-database"
 HOMEPAGE_URL = "https://openfilamentdatabase.org"
 
 LICENSE = "MIT"

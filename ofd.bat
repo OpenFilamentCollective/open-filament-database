@@ -14,7 +14,7 @@ set "WEBUI_DIR=%SCRIPT_DIR%\webui"
 set "REQUIREMENTS_FILE=%SCRIPT_DIR%\requirements.txt"
 set "SETUP_MARKER=%VENV_DIR%\.ofd_setup_complete"
 set "WEBUI_SETUP_MARKER=%WEBUI_DIR%\node_modules\.ofd_webui_setup"
-set "DOCS_URL=https://github.com/OpenFilamentCollective/open-filament-database/blob/main/docs/installing-software.md"
+set "DOCS_URL=https://github.com/SimplyPrint/open-filament-database/blob/main/docs/installing-software.md"
 
 :: Parse first argument
 set "FIRST_ARG=%~1"

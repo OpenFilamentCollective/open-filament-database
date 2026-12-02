@@ -6,7 +6,7 @@ Before creating a pull request, make sure you have:
 
 ## Method 1: Quick Pull Request
 
-1. Go to the [pull requests tab](https://github.com/OpenFilamentCollective/open-filament-database/pulls) of the main database
+1. Go to the [pull requests tab](https://github.com/SimplyPrint/open-filament-database/pulls) of the main database
 2. If you've recently pushed changes, a yellow banner will appear
 3. Click the "Compare & pull request" button
    ![](img/pullRequesting01.png)

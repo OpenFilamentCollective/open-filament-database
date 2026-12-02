@@ -50,10 +50,10 @@ dev = [
 ofd = "ofd.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/OpenFilamentCollective/open-filament-database"
+Homepage = "https://github.com/SimplyPrint/open-filament-database"
 Documentation = "https://api.openfilamentdatabase.org/"
-Repository = "https://github.com/OpenFilamentCollective/open-filament-database"
-Issues = "https://github.com/OpenFilamentCollective/open-filament-database/issues"
+Repository = "https://github.com/SimplyPrint/open-filament-database"
+Issues = "https://github.com/SimplyPrint/open-filament-database/issues"
 WebUI = "http://openfilamentdatabase.org/"
 
 [build-system]

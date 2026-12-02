@@ -6,9 +6,9 @@
 	// the configured API so a local build can be checked before it's deployed.
 	const CANONICAL_API = 'https://api.openfilamentdatabase.org';
 	const HOME = 'https://openfilamentdatabase.org';
-	const REPO = 'https://github.com/OpenFilamentCollective/open-filament-database';
+	const REPO = 'https://github.com/SimplyPrint/open-filament-database';
 	const CDN =
-		'https://cdn.jsdelivr.net/gh/OpenFilamentCollective/open-filament-database@main/docs/badges';
+		'https://cdn.jsdelivr.net/gh/SimplyPrint/open-filament-database@main/docs/badges';
 	const ALT = 'Filament data from Open Filament Database';
 	const KIT = `${CANONICAL_API}/credit`;
 
