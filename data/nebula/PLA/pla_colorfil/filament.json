@@ -1,0 +1,133 @@
+{
+  "id": "pla_colorfil",
+  "name": "PLA Colorfil",
+  "diameter_tolerance": 0.03,
+  "density": 1.24,
+  "min_print_temperature": 200,
+  "max_print_temperature": 240,
+  "min_bed_temperature": 0,
+  "max_bed_temperature": 60,
+  "min_print_speed": 30,
+  "max_print_speed": 120,
+  "min_fan_speed": 80,
+  "max_fan_speed": 100,
+  "dry_temperature": 50,
+  "dry_time": 4,
+  "enclosure": "not_needed",
+  "data_sheet_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+  "safety_sheet_url": "https://sklep.nebulafilaments.com/uploads/tinymce/Karta%20charakterystyki-%20msds%20PLA%20Colorfil.pdf",
+  "mechanical": [
+    {
+      "property": "yield_strength",
+      "direction": "unknown",
+      "value": 8700,
+      "unit": "psi",
+      "standard": "ASTM D882",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "TENSILE YIELD STRENGTH, PSI (MPA) 8700 (60) D882",
+      "retrieved": "2026-12-02"
+    },
+    {
+      "property": "tensile_strength",
+      "direction": "unknown",
+      "value": 7700,
+      "unit": "psi",
+      "standard": "ASTM D882",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "TENSILE STRENGTH AT BREAK, PSI (MPA) 7700 (53) D882",
+      "retrieved": "2026-12-02"
+    },
+    {
+      "property": "tensile_modulus",
+      "direction": "unknown",
+      "value": 524000,
+      "unit": "psi",
+      "standard": "ASTM D882",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "TENSILE MODULUS, PSI (MPA) 524,000 (3.6) D882",
+      "retrieved": "2026-12-02"
+    },
+    {
+      "property": "elongation_at_break",
+      "direction": "unknown",
+      "value": 6,
+      "unit": "%",
+      "standard": "ASTM D882",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "TENSILE ELONGATION, % 6 D882",
+      "retrieved": "2026-12-02"
+    },
+    {
+      "property": "impact_strength_notched",
+      "direction": "unknown",
+      "value": 0.3,
+      "unit": "ft-lb/in",
+      "standard": "ASTM D256",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "NOTCHED IZOD IMPACT, FT-LB/IN (J/M) 0.3 (16) D256",
+      "retrieved": "2026-12-02"
+    },
+    {
+      "property": "flexural_strength",
+      "direction": "unknown",
+      "value": 12000,
+      "unit": "psi",
+      "standard": "ASTM D790",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "FLEXURAL STRENGTH, PSI (MPA) 12,000 (83) D790",
+      "retrieved": "2026-12-02"
+    },
+    {
+      "property": "flexural_modulus",
+      "direction": "unknown",
+      "value": 555000,
+      "unit": "psi",
+      "standard": "ASTM D790",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "FLEXURAL MODULUS, PSI (MPA) 555,000 (3.8) D790",
+      "retrieved": "2026-12-02"
+    },
+    {
+      "property": "heat_deflection_045",
+      "direction": "unknown",
+      "value": 55,
+      "unit": "°C",
+      "standard": "ASTM E2092",
+      "specimen": {
+        "process": "unknown"
+      },
+      "source_type": "primary",
+      "source_url": "https://sklep.nebulafilaments.com/uploads/tinymce/TDS%20PLA%20Colorfil%20POL.pdf",
+      "source_quote": "HEAT DISTORTION TEMPERATURE, °C 66 PSI (0.45 PA) 55 E2092",
+      "retrieved": "2026-12-02"
+    }
+  ]
+}
