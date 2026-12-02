@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// In-memory only: no Postgres in unit tests.
+/** The in-memory submission records (submissionStore.ts); no DATABASE_URL in tests. */
 vi.mock('../db', () => ({ getPool: () => null, ensureTablesOnce: async () => {} }));
 
 import {
 	trackSubmission,
 	getSubmission,
+	getEmailByUuid,
 	updateStatus,
 	pruneExpired,
 	reconcileOpenSubmissions,
@@ -69,6 +70,25 @@ describe('submission retention', () => {
 		expect(getSubmission(uuid)?.closedAt).toBeUndefined();
 	});
 
+	it('counts returned and rejected PRs as closed', () => {
+		const returned = submit();
+		const rejected = submit();
+		updateStatus(returned, 'returned');
+		updateStatus(rejected, 'rejected');
+		expect(getSubmission(returned)?.closedAt).toBeDefined();
+		expect(getSubmission(rejected)?.closedAt).toBeDefined();
+	});
+
+	it('stops the clock when a returned submission is revised', () => {
+		const uuid = submit();
+		updateStatus(uuid, 'returned');
+		const pr = getSubmission(uuid)!;
+		trackSubmission(uuid, pr.prNumber, pr.prUrl, '{"changes":[]}');
+		expect(getSubmission(uuid)?.status).toBe('open');
+		expect(getSubmission(uuid)?.closedAt).toBeUndefined();
+		expect(getSubmission(uuid)?.email).toBe('a@example.com');
+	});
+
 	it("uses GitHub's close time when it's known", () => {
 		const uuid = submit();
 		updateStatus(uuid, 'closed', '2026-03-01T10:00:00Z');
@@ -106,5 +126,13 @@ describe('submission retention', () => {
 		expect(getSubmission(stillOpen)?.status).toBe('open');
 		// Submissions less than a day old aren't looked up.
 		expect(asked).not.toContain(prOf(tooNew));
+	});
+});
+
+describe('trackSubmission', () => {
+	it('keeps the stored email when an amend re-tracks the submission without one', () => {
+		trackSubmission('u-1', 1, 'https://x/pull/1', '{}', 'maker@example.com');
+		trackSubmission('u-1', 1, 'https://x/pull/1', '{"changes":[]}', undefined);
+		expect(getEmailByUuid('u-1')).toBe('maker@example.com');
 	});
 });

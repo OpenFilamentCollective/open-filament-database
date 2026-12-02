@@ -1,5 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/public';
+import { normalizeSizes } from '$lib/utils/legacySizes';
+import { foldCloudColorHexes } from '$lib/utils/colorHex';
 
 export const IS_CLOUD = env.PUBLIC_APP_MODE === 'cloud';
 export const IS_LOCAL = env.PUBLIC_APP_MODE !== 'cloud';
@@ -142,39 +144,19 @@ function normalizeEntityId(entity: any): any {
  * on-disk variant.json + sizes.json format. Sizes and purchase links carry
  * synthetic UUIDs in the cloud dataset that have no meaning locally; keeping
  * them would cause schema validation to fail and leak UUIDs into submitted
- * PRs. Also rewrites purchase_links.store_id from UUID to slug.
+ * PRs. Also rewrites purchase_links.store_id from UUID to slug, and folds the
+ * dataset's `color_hexes` back into `color_hex` so multi-colour variants keep
+ * every colour.
  */
 function normalizeCloudVariant(variant: any, storeMap: Map<string, string>): any {
 	if (!variant || typeof variant !== 'object') return variant;
 
-	const result = { ...variant };
+	const result = foldCloudColorHexes({ ...variant });
 	// Align id with slug so downstream save logic doesn't persist the UUID.
 	if (result.slug) result.id = result.slug;
 
 	if (Array.isArray(result.sizes)) {
-		result.sizes = result.sizes.map((size: any) => {
-			if (!size || typeof size !== 'object') return size;
-			const { id: _id, variant_id: _vid, spool_refill: legacySizeRefill, ...rest } = size;
-			// Migrate legacy `spool_refill` (size- and link-level, both
-			// deprecated) to size-level `container_material: 'refill'`; the form always
-			// emits the size-level field, so without migration a no-op save
-			// generates a spurious sizes diff.
-			let migratedRefill = legacySizeRefill === true;
-			if (Array.isArray(rest.purchase_links)) {
-				rest.purchase_links = rest.purchase_links.map((link: any) => {
-					if (!link || typeof link !== 'object') return link;
-					const { id: _lid, size_id: _sid, spool_refill: legacyRefill, ...linkRest } = link;
-					if (legacyRefill === true) migratedRefill = true;
-					if (linkRest.store_id && storeMap.has(linkRest.store_id)) {
-						linkRest.store_id = storeMap.get(linkRest.store_id);
-					}
-					return linkRest;
-				});
-			}
-			if (migratedRefill && rest.container_material === undefined) rest.container_material = 'refill';
-			if (rest.discontinued === undefined) rest.discontinued = false;
-			return rest;
-		});
+		result.sizes = normalizeSizes(result.sizes, (id) => storeMap.get(id));
 	}
 
 	return result;
@@ -225,7 +207,9 @@ async function transformCloudResponse(data: any, localPath: string): Promise<any
 		/^\/api\/brands\/([^/]+)\/materials\/([^/]+)\/filaments\/([^/]+)\/variants$/
 	);
 	if (variantsMatch && data && typeof data === 'object' && 'variants' in data) {
-		return data.variants.map(normalizeEntityId);
+		// The list feeds copy/duplicate, so multi-colour variants need their full
+		// `color_hex` here too.
+		return data.variants.map((variant: any) => foldCloudColorHexes(normalizeEntityId(variant)));
 	}
 
 	// Variant detail: strip cloud-only UUID fields from sizes/purchase_links and

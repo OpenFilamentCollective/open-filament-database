@@ -7,19 +7,25 @@
  * Falls back to in-memory only if DATABASE_URL is not set.
  *
  * Retention: the submitter's email and the stored changes are only needed while the PR is
- * open (notifications, adding to the submission). They're cleared RETENTION_DAYS after the
- * PR is merged or closed, as the contribution terms and the editor promise. The row itself
+ * open (notifications, adding to or revising the submission). They're cleared RETENTION_DAYS
+ * after the PR is merged or closed (any of CLOSED_STATES), as the contribution terms and the editor promise. The row itself
  * (UUID, PR number, status) has no personal data and stays, so status lookups keep working.
  * Scheduling lives in submissionRetention.ts.
  */
 import { getPool, ensureTablesOnce } from './db';
+
+/**
+ * `returned` / `rejected`: closed by a maintainer with feedback to fix, or rejected outright
+ * (see closeOutcome.ts). `open` again after an amend or a reopen.
+ */
+export type SubmissionRecordStatus = 'open' | 'merged' | 'closed' | 'changes_requested' | 'returned' | 'rejected';
 
 export interface SubmissionRecord {
 	uuid: string;
 	prNumber: number;
 	prUrl: string;
 	createdAt: string; // ISO 8601
-	status: 'open' | 'merged' | 'closed' | 'changes_requested';
+	status: SubmissionRecordStatus;
 	changeData?: string; // Serialized ChangeExport JSON for deflation
 	email?: string; // Submitter email for notifications
 	closedAt?: string; // ISO 8601, when the PR was merged or closed
@@ -41,7 +47,8 @@ export function trackSubmission(uuid: string, prNumber: number, prUrl: string, c
 		createdAt: new Date().toISOString(),
 		status: 'open',
 		changeData,
-		email
+		// Re-tracking an existing submission (an amend) without an email must not forget it.
+		email: email || submissions.get(uuid)?.email
 	};
 	submissions.set(uuid, record);
 	prNumberIndex.set(prNumber, uuid);
@@ -74,28 +81,35 @@ export async function getEmailByUuidFromDb(uuid: string): Promise<string | undef
 	return result.rows[0]?.email || undefined;
 }
 
+/** States in which the PR is closed, merged or not: they start the retention clock. */
+const CLOSED_STATES: ReadonlySet<SubmissionRecordStatus> = new Set([
+	'merged',
+	'closed',
+	'returned',
+	'rejected'
+]);
+
 /**
  * Record a PR's new state. `closedAt` is when GitHub says it was merged or closed, if known;
- * otherwise now. The first close time is kept; reopening (back to `open`) or a review asking
- * for changes on an open PR clears it.
+ * otherwise now. The first close time is kept; going back to `open` (an amend, a revision or
+ * a reopen) or a review asking for changes on an open PR clears it.
  */
 export function updateStatus(
 	uuid: string,
-	status: 'open' | 'merged' | 'closed' | 'changes_requested',
+	status: SubmissionRecordStatus,
 	closedAt?: string | null
 ): void {
+	const closed = CLOSED_STATES.has(status);
 	const record = submissions.get(uuid);
 	if (record) {
 		record.status = status;
-		if (status === 'merged' || status === 'closed') {
-			record.closedAt ??= closedAt || new Date().toISOString();
-		} else {
-			record.closedAt = undefined;
-		}
-		persistStatus(uuid, status, record.closedAt ?? null).catch((err) =>
-			console.warn('Failed to persist status:', err)
-		);
+		record.closedAt = closed ? (record.closedAt ?? (closedAt || new Date().toISOString())) : undefined;
 	}
+	// Persist even when this process hasn't cached the record: the row may still exist.
+	const persistedClosedAt = closed ? (record?.closedAt ?? (closedAt || new Date().toISOString())) : null;
+	persistStatus(uuid, status, persistedClosedAt).catch((err) =>
+		console.warn('Failed to persist status:', err)
+	);
 }
 
 /** What ``reconcileOpenSubmissions`` needs to know about a PR; null if it doesn't exist. */
@@ -115,7 +129,7 @@ export async function reconcileOpenSubmissions(
 	const dayAgo = now.getTime() - DAY_MS;
 	let updated = 0;
 	for (const record of submissions.values()) {
-		if (record.status === 'merged' || record.status === 'closed') continue;
+		if (CLOSED_STATES.has(record.status)) continue;
 		if (new Date(record.createdAt).getTime() > dayAgo) continue;
 		try {
 			const pr = await lookup(record.prNumber);
@@ -169,7 +183,10 @@ async function persistSubmission(record: SubmissionRecord): Promise<void> {
 	await pool.query(
 		`INSERT INTO submissions (uuid, pr_number, pr_url, created_at, status, change_data, email)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
-		 ON CONFLICT (uuid) DO UPDATE SET pr_number = $2, pr_url = $3, status = $5, change_data = $6, email = $7`,
+		 ON CONFLICT (uuid) DO UPDATE SET pr_number = $2, pr_url = $3, status = $5, change_data = $6,
+		   email = COALESCE($7, submissions.email),
+		   -- Tracking (a new submission, an amend or a revision) means it's open: no retention clock.
+		   closed_at = NULL`,
 		[record.uuid, record.prNumber, record.prUrl, record.createdAt, record.status, record.changeData || null, record.email || null]
 	);
 }

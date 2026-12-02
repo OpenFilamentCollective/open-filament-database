@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 
 from ofd.base import BaseScript, ScriptResult, register_script
 from ofd.merge import merge_has_errors, merge_trees
+from ofd.uuids import record_moved_from
 from ofd.validation import ValidationOrchestrator
 
 # The canonical ID pattern from the schemas
@@ -367,7 +368,7 @@ def fix_folder_names(root_dir: Path, dry_run: bool) -> list[str]:
     Walks bottom-up so child renames happen before parent renames.
     If the underscore target does not exist, the folder is simply renamed.
     If the target already exists, the source is merged into it using
-    merge_trees (existing data wins, sizes deduplicated). The source is
+    merge_trees (existing data wins, spools paired). The source is
     only deleted if the merge had no errors (no skipped/unreadable files).
 
     Returns a list of action descriptions.
@@ -389,7 +390,8 @@ def fix_folder_names(root_dir: Path, dry_run: bool) -> list[str]:
         new_path = folder.parent / fixed_name
         if new_path.exists():
             # Target exists — merge source into target, then delete source
-            merge_actions = merge_trees(new_path, folder, dry_run=dry_run)
+            size_pairs: dict = {}
+            merge_actions = merge_trees(new_path, folder, dry_run=dry_run, size_pairs=size_pairs)
             for ma in merge_actions:
                 actions.append(f"  {fixed_name}/: {ma}")
             if dry_run:
@@ -399,8 +401,13 @@ def fix_folder_names(root_dir: Path, dry_run: bool) -> list[str]:
             else:
                 import shutil
 
+                # The source's UUIDs live on in the target's moved_from, paired the
+                # way the merge just paired them (as merge_data does).
+                recorded = record_moved_from(new_path, folder, size_pairs=size_pairs)
                 shutil.rmtree(folder)
                 actions.append(f"Merged & deleted: {folder.name} -> {fixed_name}")
+                if recorded:
+                    actions.append(f"  Recorded {len(recorded)} former UUID(s) in moved_from")
         else:
             if dry_run:
                 actions.append(f"Would rename: {folder.name} -> {fixed_name}")

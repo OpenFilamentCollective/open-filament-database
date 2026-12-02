@@ -8,7 +8,7 @@ on:
 jobs:
     update_slicer_profiles:
         if: github.repository == 'SimplyPrint/open-filament-database'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         permissions:
             contents: write
         steps:

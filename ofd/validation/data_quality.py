@@ -16,7 +16,7 @@ Every rule reuses the detector that already exists for its concept rather than
 restating it:
 
 * fiber codes            -> ``ofd/scripts/apply_fiber_traits.py`` (``detect_codes``)
-* spool identity         -> ``ofd/merge.py`` (``size_dedupe_key``)
+* spool identity         -> ``ofd/merge.py`` (``spools_compatible``)
 * word-swap normalization -> ``ofd/scripts/deduplicate_data.py``
 
 Levels are chosen so a rule only blocks a merge when the data is genuinely wrong:
@@ -53,7 +53,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from ofd_validator import ValidationError, ValidationLevel
 
-from ofd.merge import size_dedupe_key
+from ofd.merge import spools_compatible
 from ofd.scripts.apply_fiber_traits import CODE_TRAITS, detect_codes
 
 CATEGORY = "data_quality"
@@ -309,19 +309,21 @@ def _container_material(size: dict) -> str | None:
 def _is_subsumed(size: dict, earlier: dict) -> bool:
     """True when `size` says nothing `earlier` doesn't already say.
 
-    Spool identity in this repo is ``(filament_weight, diameter)`` — see
-    ``size_dedupe_key`` in ``ofd/merge.py``, which is what ``merge_sizes`` and
-    ``record_moved_from`` pair on. So two rows sharing that key are the same spool, and
-    the later one is redundant unless it carries a value the earlier one lacks or
-    contradicts (a distinct GTIN, article number, purchase link, spool geometry...).
+    Only rows that could be the same spool qualify: ``spools_compatible`` in
+    ``ofd/merge.py``, the rule ``merge_sizes`` and ``record_moved_from`` pair spools by
+    (same weight, diameter and refill-ness, no conflicting GTIN/EAN or article number).
+    Of those, the later row is redundant unless it carries a value the earlier one lacks
+    or contradicts (a distinct GTIN, article number, purchase link, spool geometry...).
+    So a duplicate is narrower than a merge partner: a row that adds a purchase link is
+    still a partner, but not a duplicate.
 
     #453 shipped two 1 kg / 1.75 mm rows with nothing to tell them apart, which renders
     as the same size listed twice.
     """
-    if size_dedupe_key(size) != size_dedupe_key(earlier):
+    if not spools_compatible(size, earlier):
         return False
-    # A spool and its refill share weight and diameter; the container material is what
-    # tells them apart.
+    # Stricter than the refill check in spools_compatible: a plastic spool and a
+    # cardboard one (or one that doesn't say) are not the same row either.
     if _container_material(size) != _container_material(earlier):
         return False
     earlier_fields = _redundant_size_fields(earlier)

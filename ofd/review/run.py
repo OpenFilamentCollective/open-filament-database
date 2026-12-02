@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 
-from ofd.automerge.proof import Leaf, context_for, diff_leaves, verify_finding
+from ofd.automerge.proof import context_for, diff_leaves, verify_finding
 from ofd.automerge.proof import verify_all as verify_proofs
 from ofd.brand_claims import CLAIMS_FILE, brands_touched, load_claims
 from ofd.enrich.verify import Fetcher
@@ -30,9 +30,9 @@ from ofd.review.render import (
     MARKER,
     extract_ai_section,
     inline_comments,
+    job_summary,
     parse_spend,
     summary,
-    verdict_map,
 )
 from ofd.review.sources import SOURCES_PREFIX, collect_urls, commit_messages, fetch_sources
 from ofd.review.sources import context_section as sources_section
@@ -51,6 +51,7 @@ from ofd.review.sustainability import (
 from ofd.review.triage import (
     clean_summary,
     filter_findings,
+    link_summary_sheets,
     proof_candidates,
     verify_enrichments,
 )
@@ -438,14 +439,15 @@ def _model_pass(
 
     ai = model_result.review
     fixes = _check_model_claims(result, ai, changes, leaves, fetcher, base_tree, repo_dir)
-    kept, dropped = filter_findings(ai.get("findings", []), changes)
-    ai = {**ai, "findings": kept, "summary": clean_summary(ai.get("summary", ""))}
+    kept, dropped = filter_findings(ai.get("findings", []), changes, head_tree)
+    summary_text = link_summary_sheets(clean_summary(ai.get("summary", "")), changes, head_tree)
+    ai = {**ai, "findings": kept, "summary": summary_text}
     enrichments, unverified = verify_enrichments(
         ai.get("enrichments", []), fetcher or Fetcher(), repo_dir / "stores"
     )
     outcome = build_suggestions(enrichments + fixes, changes)
     outcome.rejected = unverified + outcome.rejected
-    comments, not_placed = inline_comments(ai, outcome, changes, verdict_map(result))
+    comments, not_placed = inline_comments(ai, outcome, changes)
     result.update(
         model={
             "model": model_result.model,
@@ -476,6 +478,11 @@ def merge_url(number: int) -> str:
     return f"{base}/review/merge/{number}" if base else ""
 
 
+def editor_url(number: int) -> str:
+    base = os.environ.get("OFD_WEBUI_URL", "").rstrip("/")
+    return f"{base}/submissions/{number}" if base else ""
+
+
 def run_url() -> str:
     server, repo, run = (
         os.environ.get(k) for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")
@@ -487,9 +494,21 @@ def render(result: dict, previous_body: str = "") -> str:
     return summary(
         result,
         previous_ai=extract_ai_section(previous_body),
-        run_url=run_url(),
         merge_url=merge_url(result["pr"]),
+        editor_url=editor_url(result["pr"]),
     )
+
+
+def write_job_summary(result: dict) -> None:
+    """The maintainer details the PR comment leaves out, on the workflow run's page."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as out:
+            out.write(job_summary(result))
+    except OSError as exc:
+        log(f"#{result['pr']}: couldn't write the job summary: {exc}")
 
 
 def resolve_override(repo: str, result: dict, drop: bool) -> str | None:
@@ -539,36 +558,6 @@ def _maintainers_rule_change(repo: str, result: dict) -> str | None:
     return f"{', '.join('@' + a for a in sorted(authors))} (maintainers' own rule change)"
 
 
-def automerge_status(repo: str, result: dict, pr: dict) -> dict:
-    """The Auto-merge checklist as it stands for this review, from ``evaluate`` itself.
-
-    Same snapshot the Auto-merge check builds, from what the review already has; only
-    ``eligibility.LATER`` (other checks, mergeability, merge-time checks) is left out.
-    """
-    # Imported here: ofd.automerge.merge imports this module.
-    from ofd.automerge.eligibility import Snapshot, review_items
-    from ofd.automerge.merge import settings
-
-    cfg = settings()
-    snapshot = Snapshot(
-        mode=cfg["mode"],
-        has_token=cfg["has_token"],
-        pr=pr,
-        raw_diff=[tuple(row) for row in result.get("raw_diff") or []],
-        review=result,
-        leaves=[Leaf(**d) for d in result.get("leaves") or []],
-        proofs=result.get("proofs") or {},
-        finding_verdicts=result.get("finding_verdicts") or [],
-        claims=result.get("claimed_brands") or {},
-        checks={"Sustainability sources": result["sustainability"]["gate"]["state"]},
-        ruleset_contexts=[],
-        reviews=github.api_list(f"repos/{repo}/pulls/{result['pr']}/reviews?per_page=100"),
-        blocked_users=cfg["blocked"],
-    )
-    items = review_items(snapshot)
-    return {"mode": cfg["mode"], "items": [asdict(i) for i in items]}
-
-
 def post(repo: str, result: dict, drop_override: bool = False) -> int:
     """Post the comment, inline review and gate status. Returns 1 if the gate fails."""
     number = result["pr"]
@@ -580,6 +569,7 @@ def post(repo: str, result: dict, drop_override: bool = False) -> int:
         return 0
     override = resolve_override(repo, result, drop_override)
     sus["gate"] = gate_from_result(result, override)
+    write_job_summary(result)
 
     # A push can still land between here and the comment; the status describes the
     # reviewed commit either way, and the new head's run posts its own.
@@ -597,13 +587,6 @@ def post(repo: str, result: dict, drop_override: bool = False) -> int:
             f"#{number}: head moved to {current['head']['sha'][:7]} during the review; not commenting"
         )
         return 1 if sus["gate"]["state"] != "success" else 0
-
-    try:
-        result["automerge"] = automerge_status(repo, result, current)
-    except github.GitHubError as exc:
-        # No line beats a wrong one: the comment then just points at the check.
-        log(f"#{number}: couldn't evaluate auto-merge for the comment: {exc}")
-        result["automerge"] = None
 
     existing = github.find_marker_comment(repo, number, MARKER)
     # Code-only PRs get a comment only when the gate has something to say.

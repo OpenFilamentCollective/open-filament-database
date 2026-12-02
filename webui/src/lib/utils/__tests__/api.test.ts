@@ -399,6 +399,73 @@ describe('API Utils', () => {
 				expect(data[0].logo).toBe('store1-logo.svg');
 			});
 
+			// #929: multi-colour variants were saved back as their first colour, and
+			// `spool_refill: false` was deleted from spools nobody edited.
+			it('should restore multi-colour color_hex and keep size-level spool_refill on a variant', async () => {
+				const json = (body: unknown) =>
+					new Response(JSON.stringify(body), {
+						status: 200,
+						statusText: 'OK',
+						headers: { 'Content-Type': 'application/json' }
+					});
+				mockFetch.mockImplementation((url: string) =>
+					Promise.resolve(
+						url.endsWith('/api/v1/stores/index.json')
+							? json({ stores: [{ id: 'uuid-shop', slug: 'crealitystore' }] })
+							: json({
+									id: 'uuid-variant',
+									slug: 'golden_red',
+									color_hex: '#F6C500',
+									color_hexes: ['#F6C500', '#E03F26'],
+									sizes: [
+										{
+											id: 'uuid-size',
+											variant_id: 'uuid-variant',
+											filament_weight: 1000,
+											diameter: 1.75,
+											spool_refill: false,
+											purchase_links: [
+												{ id: 'l', size_id: 'uuid-size', store_id: 'uuid-shop', url: 'https://x', spool_refill: false }
+											]
+										}
+									]
+								})
+					)
+				);
+
+				const response = await apiFetch(
+					'/api/brands/creality/materials/PLA/filaments/silk_pla/variants/golden_red'
+				);
+				const data = await response.json();
+
+				expect(data.color_hex).toEqual(['#F6C500', '#E03F26']);
+				expect(data.color_hexes).toBeUndefined();
+				expect(data.sizes[0]).toEqual({
+					filament_weight: 1000,
+					diameter: 1.75,
+					spool_refill: false,
+					discontinued: false,
+					purchase_links: [{ store_id: 'crealitystore', url: 'https://x' }]
+				});
+			});
+
+			it('should restore multi-colour color_hex in the variants list', async () => {
+				mockFetch.mockResolvedValue(
+					new Response(
+						JSON.stringify({
+							id: 'silk_pla',
+							variants: [{ id: 'golden_red', color_hex: '#F6C500', color_hexes: ['#F6C500', '#E03F26'] }]
+						}),
+						{ status: 200, statusText: 'OK', headers: { 'Content-Type': 'application/json' } }
+					)
+				);
+
+				const response = await apiFetch('/api/brands/creality/materials/PLA/filaments/silk_pla/variants');
+				const data = await response.json();
+
+				expect(data).toEqual([{ id: 'golden_red', color_hex: ['#F6C500', '#E03F26'] }]);
+			});
+
 			it('should return data unchanged in local mode', async () => {
 				envMocks.mockIsLocalMode.set(true);
 				envMocks.mockIsCloudMode.set(false);

@@ -8,8 +8,10 @@ import json
 from ofd.enrich.verify import Page, normalize
 from ofd.review.gitdata import ChangedFile
 from ofd.review.triage import (
+    UUID_REASON,
     clean_summary,
     filter_findings,
+    link_summary_sheets,
     proof_candidates,
     verify_enrichments,
 )
@@ -165,3 +167,157 @@ def test_summary_drops_empty_field_and_unreadable_page_sentences():
     assert clean_summary("Adds Best Buy. It looks ready to merge.") == (
         "Adds Best Buy. It looks ready to merge."
     )
+
+
+# --- UUIDs (#877) -----------------------------------------------------------------
+
+
+def test_uuid_findings_are_dropped_even_with_evidence():
+    kept, gone = filter_findings(
+        [
+            finding(VARIANT, "This uuid was replaced.", "/uuid", severity="error"),
+            finding(VARIANT, "Old id not kept.", "/moved_from/0", severity="warning"),
+            finding(SIZES, "Spool 1 lost its UUID; add it to moved_from.", "/0"),
+            finding(
+                FIL,
+                "The old filament's id belongs here.",
+                "/moved_from",
+                severity="error",
+                evidence={"source_url": URL, "quote": "x", "value": "y"},
+            ),
+        ],
+        CHANGES,
+    )
+    assert kept == []
+    assert {f["dropped"] for f in gone} == {UUID_REASON}
+
+
+def test_an_error_that_mentions_a_uuid_in_passing_still_counts():
+    """Dropping it would hide it from the gate (E22) and the sustainability check."""
+    errors = [
+        finding(
+            VARIANT, "This hex is another product's (UUID 1a1e7651...).", "/color_hex", "error"
+        ),
+        finding(
+            FIL,
+            "The certificate is for another product (UUID 1a1e7651...).",
+            "/sustainability/recycled_content",
+            "warning",
+        ),
+        finding(
+            FIL,
+            "The datasheet's density belongs to the uuid-tagged Basic line.",
+            "/density",
+            evidence={"source_url": URL, "quote": "x", "value": "y"},
+        ),
+    ]
+    kept, gone = filter_findings(errors, CHANGES)
+    assert gone == [] and kept == errors
+
+
+def test_plain_moved_from_prose_is_not_a_uuid_finding():
+    _, kept = dropped(finding(VARIANT, "This colour was moved from Silk PLA but isn't silk."))
+    assert len(kept) == 1
+
+
+def test_summary_sentences_about_uuids_are_dropped():
+    text = "Merges Aluminum Silver into Aluminium Silver. The old UUID is kept in moved_from."
+    assert clean_summary(text) == "Merges Aluminum Silver into Aluminium Silver."
+
+
+# --- datasheet links (#940) -----------------------------------------------------------
+
+TDS = "https://www.example.com/glitter-pla-tds.pdf"
+SDS = "https://www.example.com/glitter-pla-sds.pdf"
+SHEETS = [
+    ChangedFile(
+        "M",
+        FIL,
+        after={"id": "glitter_pla", "name": "Glitter PLA", "data_sheet_url": TDS},
+    ),
+    ChangedFile(
+        "A", "data/insignia/PLA/glitter_pla/red/variant.json", after={"id": "red", "name": "Red"}
+    ),
+]
+
+
+def test_a_finding_citing_the_tds_gets_its_link():
+    note = finding(
+        "data/insignia/PLA/glitter_pla/red/variant.json",
+        "The TDS lists this colour as Ruby Red.",
+    )
+    kept, gone = filter_findings([note], SHEETS)
+    assert gone == []
+    assert kept[0]["message"] == (
+        f"The TDS lists this colour as Ruby Red. ([filament's datasheet]({TDS}))"
+    )
+
+
+def test_a_safety_sheet_citation_links_the_sds():
+    changes = [ChangedFile("M", FIL, after={"data_sheet_url": TDS, "safety_sheet_url": SDS})]
+    kept, _ = filter_findings([finding(FIL, "The safety data sheet says ABS.")], changes)
+    assert kept[0]["message"].endswith(f"([filament's safety sheet]({SDS}))")
+
+
+def test_tds_plural_and_missing_sheets_are_not_citations():
+    """TDs are transmission distances, and "no datasheet" cites nothing."""
+    shop = "https://shop.example/glitter-pla"
+    changes = [ChangedFile("M", FIL, after={"density": 1.24, "td": 5.0, "data_sheet_url": shop})]
+    notes = [
+        finding(FIL, "These TDs look copied from the Basic line.", "/td", "warning"),
+        finding(FIL, "No datasheet is linked, so the density is unsourced.", "/density"),
+        finding(FIL, "data_sheet_url is a shop page, not a datasheet.", "/data_sheet_url"),
+        finding(FIL, "There is no TDS and no SDS for this line.", "/density"),
+    ]
+    kept, gone = filter_findings(notes, changes)
+    assert gone == [] and kept == notes
+    linked, _ = filter_findings([finding(FIL, "No TDs given, but the TDS has them.")], SHEETS)
+    assert linked[0]["message"].endswith(f"([filament's datasheet]({TDS}))")
+
+
+def test_a_datasheet_citation_without_a_link_is_dropped_unless_an_error():
+    changes = [ChangedFile("M", FIL, after={"id": "glitter_pla"})]
+    kept, gone = filter_findings(
+        [
+            finding(FIL, "The datasheet gives 1.31 g/cm³.", "/density"),
+            finding(FIL, "The TDS says 500 °C nozzle, which is impossible.", severity="error"),
+        ],
+        changes,
+    )
+    assert [f["dropped"] for f in gone] == ["cites a datasheet without linking it"]
+    assert [f["severity"] for f in kept] == ["error"]
+
+
+def test_a_finding_that_links_its_source_is_left_alone():
+    linked = finding(FIL, f"The [TDS]({URL}) gives 210 °C.")
+    with_evidence = finding(
+        FIL,
+        "The TDS gives 210 °C.",
+        "/max_print_temperature",
+        evidence={"source_url": URL, "quote": "210 °C", "value": 210},
+    )
+    kept, _ = filter_findings([linked, with_evidence], SHEETS)
+    assert kept == [linked, with_evidence]
+
+
+def test_a_summary_citing_datasheets_gets_links():
+    fils = [
+        ChangedFile(
+            "M",
+            f"data/acme/PLA/f{i}/filament.json",
+            after={"name": f"PLA {i}", "data_sheet_url": f"https://acme.example/{i // 2}.pdf"},
+        )
+        for i in range(14)
+    ]
+    out = link_summary_sheets("Adds 14 lines. Temperatures match the TDS.", fils)
+    first, links = out.split("\n\n")
+    assert first == "Adds 14 lines. Temperatures match the TDS."
+    assert links == (
+        "Datasheets: [PLA 0](https://acme.example/0.pdf), [PLA 2](https://acme.example/1.pdf), "
+        "[PLA 4](https://acme.example/2.pdf), [PLA 6](https://acme.example/3.pdf), "
+        "[PLA 8](https://acme.example/4.pdf)."
+    )
+    already = f"Matches the [TDS]({TDS})."
+    assert link_summary_sheets(already, SHEETS) == already
+    assert link_summary_sheets("Adds Red.", SHEETS) == "Adds Red."
+    assert link_summary_sheets("Matches the TDS.", []) == "Matches the TDS."

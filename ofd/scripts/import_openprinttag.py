@@ -2384,7 +2384,10 @@ class ImportOpenPrintTagScript(BaseScript):
                             try:
                                 with open(sizes_json, encoding="utf-8") as f:
                                     existing_sizes = json.load(f)
-                                sizes_data = merge_sizes(existing_sizes, sizes_data)
+                                # Imported spools fill gaps in the spools they pair
+                                # with; the rest are appended.
+                                if isinstance(existing_sizes, list):
+                                    sizes_data = merge_sizes(existing_sizes, sizes_data)
                             except Exception:
                                 pass
 
