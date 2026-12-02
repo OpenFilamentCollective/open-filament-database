@@ -35,7 +35,7 @@
 		</p>
 		<nav class="flex items-center gap-4 text-sm text-muted-foreground">
 			<a
-				href="https://github.com/OpenFilamentCollective/open-filament-database"
+				href="https://github.com/SimplyPrint/open-filament-database"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="transition-colors hover:text-foreground"
@@ -54,7 +54,7 @@
 			{/if}
 			<a href={resolve('/credit')} class="transition-colors hover:text-foreground">Credit &amp; badges</a>
 			<a
-				href="https://github.com/OpenFilamentCollective/open-filament-database/issues"
+				href="https://github.com/SimplyPrint/open-filament-database/issues"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="transition-colors hover:text-foreground"
@@ -63,7 +63,7 @@
 			</a>
 			{#if commit}
 				<a
-					href="https://github.com/OpenFilamentCollective/open-filament-database/commit/{commit}"
+					href="https://github.com/SimplyPrint/open-filament-database/commit/{commit}"
 					target="_blank"
 					rel="noopener noreferrer"
 					class="font-mono transition-colors hover:text-foreground"

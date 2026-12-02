@@ -46,7 +46,7 @@ const vars = {
 	PUBLIC_GITHUB_CLIENT_ID: 'fake-gh-client',
 	GITHUB_CLIENT_SECRET: 'fake-gh-secret',
 	GITHUB_REDIRECT_URI: `${APP}/api/auth/github/callback`,
-	GITHUB_UPSTREAM_OWNER: 'OpenFilamentCollective',
+	GITHUB_UPSTREAM_OWNER: 'SimplyPrint',
 	GITHUB_UPSTREAM_REPO: 'open-filament-database',
 	GITHUB_API_URL: FAKE,
 	GITHUB_WEB_URL: FAKE,

@@ -18,7 +18,7 @@
 		</p>
 		<div class="mt-4 flex flex-wrap gap-3">
 			<a
-				href="https://github.com/OpenFilamentCollective/open-filament-database"
+				href="https://github.com/SimplyPrint/open-filament-database"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"

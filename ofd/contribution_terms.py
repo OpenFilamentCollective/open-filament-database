@@ -48,7 +48,7 @@ def main() -> int:
     print(
         "Please accept the contribution terms: add this line to the pull request description "
         "and tick it.\n\n"
-        "- [x] I agree to the [contribution terms](https://github.com/OpenFilamentCollective/"
+        "- [x] I agree to the [contribution terms](https://github.com/SimplyPrint/"
         f"open-filament-database/blob/main/{TERMS_PATH})\n\n"
         "This check re-runs when you edit the description."
     )

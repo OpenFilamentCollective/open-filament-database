@@ -1112,7 +1112,7 @@
 							</div>
 							<p class="mt-3 text-xs text-muted-foreground">
 								Ideally you should never face issues like these, please <a
-									href="https://github.com/OpenFilamentCollective/open-filament-database/issues"
+									href="https://github.com/SimplyPrint/open-filament-database/issues"
 									class="underline hover:text-foreground">submit an issue</a
 								> with the above errors in the message body.
 							</p>

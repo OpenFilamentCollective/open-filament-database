@@ -20,7 +20,7 @@ This document is for contributors who want to work from a local clone instead â€
 If you don't have one already, [create a free GitHub account](https://github.com/join).
 
 ## 2. Fork the Project (Two-Click)
-Click the **Fork** button in the top right of [the repo page](https://github.com/OpenFilamentCollective/open-filament-database); a guide is [available here if needed](forking.md).
+Click the **Fork** button in the top right of [the repo page](https://github.com/SimplyPrint/open-filament-database); a guide is [available here if needed](forking.md).
 
 ![Fork button getting pressed](img/forking01.png)
 

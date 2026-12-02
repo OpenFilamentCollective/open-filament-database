@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for building on the Open Filament Database! The "Used by" list is for projects
         that ship OFD data today, credit it visibly, and invite their users to contribute.
-        Please read the [criteria](https://github.com/OpenFilamentCollective/open-filament-database/blob/main/docs/used-by.md)
+        Please read the [criteria](https://github.com/SimplyPrint/open-filament-database/blob/main/docs/used-by.md)
         first. Requests for cross-promotion, or for projects that don't integrate OFD yet, will be closed.
 
   - type: input

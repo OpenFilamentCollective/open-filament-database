@@ -12,7 +12,7 @@
 	import { isLocalMode } from '$lib/stores/environment';
 	import { buildApiUrl } from '$lib/utils/api';
 
-	const GITHUB_REPO_BASE = 'https://github.com/OpenFilamentCollective/open-filament-database';
+	const GITHUB_REPO_BASE = 'https://github.com/SimplyPrint/open-filament-database';
 
 	interface Props {
 		entityType: ClipboardEntityType;

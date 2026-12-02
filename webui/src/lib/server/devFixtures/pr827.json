@@ -3,14 +3,14 @@
 	"pr": {
 		"number": 827,
 		"title": "Add Night Saphire variant to insignia Glitter PLA",
-		"url": "https://github.com/OpenFilamentCollective/open-filament-database/pull/827",
+		"url": "https://github.com/SimplyPrint/open-filament-database/pull/827",
 		"state": "open",
 		"merged": false,
 		"author": "ofd-anon-pr-bot",
 		"authorIsBot": true,
 		"headRef": "ofd-anon-4df9035c-eff0-4bfc-b4df-4c109ec197cc",
 		"headSha": "e94e311279b0b336e2ff64e9fb8343be5c4529a7",
-		"headOwner": "OpenFilamentCollective",
+		"headOwner": "SimplyPrint",
 		"headRepo": "open-filament-database",
 		"maintainerCanModify": false,
 		"kind": "bot",
@@ -24,7 +24,7 @@
 			"source": "ai",
 			"author": "github-actions",
 			"body": "🟡 The colour name is misspelled. The Best Buy product URL in this PR spells it \"Night Sapphire\", so the name should be \"Night Sapphire\". Since the variant is new, rename the id and folder too (night_saphire → night_sapphire) before merging. _(unverified: AI opinion)_",
-			"url": "https://github.com/OpenFilamentCollective/open-filament-database/pull/827#discussion_r4429183923",
+			"url": "https://github.com/SimplyPrint/open-filament-database/pull/827#discussion_r4429183923",
 			"createdAt": "2026-10-30T22:58:45Z",
 			"outdated": false,
 			"location": {
@@ -42,7 +42,7 @@
 			"source": "ai",
 			"author": "github-actions",
 			"body": "🟡 A 25 °C minimum bed temperature is unusually low for PLA (the usual range is about 50–70 °C). Please check the Insignia spool label or product page and correct it, or confirm the source. _(unverified: AI opinion)_",
-			"url": "https://github.com/OpenFilamentCollective/open-filament-database/pull/827#discussion_r4429183928",
+			"url": "https://github.com/SimplyPrint/open-filament-database/pull/827#discussion_r4429183928",
 			"createdAt": "2026-10-30T22:58:45Z",
 			"outdated": false,
 			"location": {
@@ -60,7 +60,7 @@
 			"source": "ai",
 			"author": "github-actions",
 			"body": "🔵 max_print_speed 300 is high for PLA and has no visible source. Confirm it or remove it. _(unverified: AI opinion)_",
-			"url": "https://github.com/OpenFilamentCollective/open-filament-database/pull/827#discussion_r4429183931",
+			"url": "https://github.com/SimplyPrint/open-filament-database/pull/827#discussion_r4429183931",
 			"createdAt": "2026-10-30T22:58:45Z",
 			"outdated": false,
 			"location": {
@@ -78,7 +78,7 @@
 			"source": "maintainer",
 			"author": "coffandro",
 			"body": "This is a link to the store listing, not the datasheet.",
-			"url": "https://github.com/OpenFilamentCollective/open-filament-database/pull/827#discussion_r4431463049",
+			"url": "https://github.com/SimplyPrint/open-filament-database/pull/827#discussion_r4431463049",
 			"createdAt": "2026-10-31T10:53:21Z",
 			"outdated": false,
 			"location": {
@@ -96,7 +96,7 @@
 			"source": "maintainer",
 			"author": "coffandro",
 			"body": "Bar is lower for addition only PR's but I do concur",
-			"url": "https://github.com/OpenFilamentCollective/open-filament-database/pull/827#discussion_r4431464133",
+			"url": "https://github.com/SimplyPrint/open-filament-database/pull/827#discussion_r4431464133",
 			"createdAt": "2026-10-31T10:53:47Z",
 			"outdated": false,
 			"context": {

@@ -6,7 +6,7 @@ Thanks for helping! Every brand, filament and fix you add makes the database bet
 
 - **The editor (recommended):** add or fix data at **<https://openfilamentdatabase.org/>**. No install is needed. Sign in with SimplyPrint (no GitHub account needed) or with GitHub, and your changes become a pull request.
 - **Locally:** if you'd rather work from a clone, see the [local contributing guide](docs/contributing-locally.md) and the [manual editing guide](docs/manual.md).
-- **Asking for something:** to request a brand, filament or store, or to suggest a feature, [open an issue](https://github.com/OpenFilamentCollective/open-filament-database/issues/new/choose).
+- **Asking for something:** to request a brand, filament or store, or to suggest a feature, [open an issue](https://github.com/SimplyPrint/open-filament-database/issues/new/choose).
 
 Every contribution is checked automatically. Most are reviewed by the SimplyPrint team; some data changes merge automatically once every check passes.
 

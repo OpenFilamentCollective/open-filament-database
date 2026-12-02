@@ -14,7 +14,7 @@ A project is listed when **all** of these are true:
 
 ## How to apply
 
-Open a **[listing request](https://github.com/OpenFilamentCollective/open-filament-database/issues/new?template=used-by-listing.yml)** with:
+Open a **[listing request](https://github.com/SimplyPrint/open-filament-database/issues/new?template=used-by-listing.yml)** with:
 
 - a link to the project,
 - a link or screenshot showing where OFD is credited,

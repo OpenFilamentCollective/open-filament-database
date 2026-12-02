@@ -1,6 +1,6 @@
 <img align="left" width="80" height="80" src="docs/img/logo.png">
 <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
-  <img src="https://github.com/OpenFilamentCollective/open-filament-database/actions/workflows/validate_data.yaml/badge.svg?v=1">
+  <img src="https://github.com/SimplyPrint/open-filament-database/actions/workflows/validate_data.yaml/badge.svg?v=1">
   <img src="docs/img/badges/brands.svg">
   <img src="docs/img/badges/filaments.svg">
   <img src="docs/img/badges/variants.svg">
@@ -83,7 +83,7 @@ Badges, snippets, an iframe embed and downloads are in the **[credit kit](https:
 - **[Spool Programmer](https://apps.apple.com/us/app/spool-programmer/id6753324939)** — iOS app for programming Anycubic RFID spool tags. Imports filament profiles from OFD.
 - **[SpoolHub](https://github.com/spoolhub/spoolhub)** — self-hosted filament management system. Uses OFD to add brands and filaments.
 
-**Is your project using the Open Filament Database?** See [the criteria for being listed](docs/used-by.md) and [request a listing](https://github.com/OpenFilamentCollective/open-filament-database/issues/new?template=used-by-listing.yml).
+**Is your project using the Open Filament Database?** See [the criteria for being listed](docs/used-by.md) and [request a listing](https://github.com/SimplyPrint/open-filament-database/issues/new?template=used-by-listing.yml).
 
 ---
 

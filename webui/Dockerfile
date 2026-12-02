@@ -30,7 +30,7 @@ ENV ORIGIN=http://localhost
 ENV PUBLIC_APP_MODE=cloud
 ENV PUBLIC_API_BASE_URL=https://api.openfilamentdatabase.org
 ENV PUBLIC_CACHE_ENABLED=true
-ENV GITHUB_UPSTREAM_OWNER=OpenFilamentCollective
+ENV GITHUB_UPSTREAM_OWNER=SimplyPrint
 ENV GITHUB_UPSTREAM_REPO=open-filament-database
 
 EXPOSE 80
