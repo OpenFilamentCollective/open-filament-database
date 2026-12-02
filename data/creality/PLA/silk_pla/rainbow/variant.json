@@ -9,6 +9,7 @@
     "#FCE575",
     "#AD4F54"
   ],
+  "discontinued": false,
   "traits": {
     "silk": true,
     "gradual_color_change": true

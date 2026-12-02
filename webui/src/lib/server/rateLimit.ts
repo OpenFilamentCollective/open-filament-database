@@ -21,12 +21,14 @@ function prune(entry: RateEntry, now: number): void {
 }
 
 /**
- * Check if the given IP is allowed to make a submission.
- * Records the attempt if allowed.
+ * Check if the given key (an IP, or `<action>:<ip>`) is allowed another attempt within the
+ * hour: `limit` of them, by default ANON_RATE_LIMIT_PER_HOUR. Records the attempt if allowed.
  */
-export function checkRateLimit(ip: string): { allowed: boolean; retryAfterMs?: number } {
+export function checkRateLimit(
+	ip: string,
+	limit: number = getLimit()
+): { allowed: boolean; retryAfterMs?: number } {
 	const now = Date.now();
-	const limit = getLimit();
 
 	let entry = entries.get(ip);
 	if (!entry) {
@@ -44,6 +46,46 @@ export function checkRateLimit(ip: string): { allowed: boolean; retryAfterMs?: n
 
 	entry.timestamps.push(now);
 	return { allowed: true };
+}
+
+/**
+ * Take one attempt from each of several limits at once: none is used up unless all of them
+ * allow it. `refund()` gives the attempts back, for a request that ended up doing nothing (so
+ * retrying after an error doesn't lock someone out).
+ */
+export function takeRateLimits(
+	limits: { key: string; limit: number }[]
+): { allowed: true; refund: () => void } | { allowed: false; retryAfterMs: number } {
+	const now = Date.now();
+	const list = limits.map(({ key, limit }) => {
+		let entry = entries.get(key);
+		if (!entry) {
+			entry = { timestamps: [] };
+			entries.set(key, entry);
+		}
+		prune(entry, now);
+		return { entry, limit };
+	});
+	const blocked = list.filter(({ entry, limit }) => entry.timestamps.length >= limit);
+	if (blocked.length > 0) {
+		const retryAfterMs = Math.max(
+			...blocked.map(({ entry }) => WINDOW_MS - (now - entry.timestamps[0]))
+		);
+		return { allowed: false, retryAfterMs };
+	}
+	for (const { entry } of list) entry.timestamps.push(now);
+	let refunded = false;
+	return {
+		allowed: true,
+		refund: () => {
+			if (refunded) return;
+			refunded = true;
+			for (const { entry } of list) {
+				const i = entry.timestamps.lastIndexOf(now);
+				if (i !== -1) entry.timestamps.splice(i, 1);
+			}
+		}
+	};
 }
 
 // Periodic cleanup of stale IPs (every 10 minutes)

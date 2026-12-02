@@ -3,11 +3,24 @@
     "uuid": "351445fb-8d5e-4a38-8699-9c1e2459fab6",
     "filament_weight": 1000,
     "diameter": 1.75,
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "crealitystore",
         "url": "https://store.creality.com/products/hp-tpu-fdm-3d-printer-filament-1-75mm-1kg"
       }
     ]
+  },
+  {
+    "uuid": "fa463ea0-0386-413c-897e-37e21068f87f",
+    "filament_weight": 750,
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "56ee3509-17b5-48d9-835f-3978f771d0ac",
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "discontinued": false
   }
 ]

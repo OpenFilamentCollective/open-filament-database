@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Config } from '@sjsf/form';
+	import { blurOnWheel } from '$lib/utils/numberInput';
 
 	let {
 		type,
@@ -36,4 +37,5 @@
 	onblur={handlers.onblur}
 	oninput={handlers.oninput}
 	onchange={handlers.onchange}
+	onwheel={blurOnWheel}
 />

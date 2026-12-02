@@ -23,7 +23,17 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ofd.automerge import record, schedule
-from ofd.automerge.eligibility import DELAY_MINUTES, Eligibility, Snapshot, evaluate
+from ofd.automerge.eligibility import (
+    AUTOMERGE_LABEL,
+    AUTOMERGE_LABEL_COLOR,
+    AUTOMERGE_LABEL_DESCRIPTION,
+    DELAY_MINUTES,
+    IGNORED_CONTEXTS,
+    SELF_CONTEXT,
+    Eligibility,
+    Snapshot,
+    evaluate,
+)
 from ofd.automerge.proof import (
     JUDGED,
     NEW,
@@ -293,6 +303,88 @@ def collect(
     return snapshot, proofs
 
 
+# --- the auto-merge label ----------------------------------------------------------
+
+# Repos where the label is known to exist, so it is looked up once per process.
+_LABEL_READY: set[str] = set()
+
+
+def _label_api(path: str, method: str = "GET", payload=None):
+    """``github.api`` with ``OFD_LABEL_TOKEN`` when set: the workflow's GITHUB_TOKEN.
+
+    Label events from GITHUB_TOKEN start no workflow runs. With the repo bot's token
+    every flip would re-run uuid_continuity.yaml (a required check) and
+    brand_signoff.yaml, whose triggers can't filter on the label's name.
+    """
+    token = os.environ.get("OFD_LABEL_TOKEN")
+    if token:
+        return github.api(path, method, payload, token=token)
+    return github.api(path, method, payload)
+
+
+def _missing(exc: github.GitHubError) -> bool:
+    """A 404: no such label on the repo, or not on this PR.
+
+    Matches gh's "(HTTP 404)", never a number in the path such as ``issues/404``.
+    """
+    return bool(re.search(r"HTTP 404|not found|does not exist", str(exc), re.IGNORECASE))
+
+
+def _ensure_label(repo: str) -> None:
+    if repo in _LABEL_READY:
+        return
+    try:
+        _label_api(f"repos/{repo}/labels/{AUTOMERGE_LABEL}")
+    except github.GitHubError as exc:
+        if not _missing(exc):
+            raise
+        try:
+            _label_api(
+                f"repos/{repo}/labels",
+                "POST",
+                {
+                    "name": AUTOMERGE_LABEL,
+                    "color": AUTOMERGE_LABEL_COLOR,
+                    "description": AUTOMERGE_LABEL_DESCRIPTION,
+                },
+            )
+        except github.GitHubError as create_exc:
+            # Another evaluation may have created it in the meantime. gh reports that
+            # only as "(HTTP 422)" on stderr, so look again rather than parse it.
+            try:
+                _label_api(f"repos/{repo}/labels/{AUTOMERGE_LABEL}")
+            except github.GitHubError:
+                raise create_exc from None
+    _LABEL_READY.add(repo)
+
+
+def sync_label(repo: str, number: int, eligible: bool, mode: str) -> None:
+    """Mirror the Auto-merge check in the PR list: the ``auto-merge`` label while eligible.
+
+    Added only in mode ``on``. In any other mode nothing merges, so the label is only
+    ever removed: one left from before a switch to shadow mode would promise a merge.
+    A closed PR keeps the label it had, whoever merged or closed it. The check run
+    decides everything: a label that can't be set is logged and never fails the
+    evaluation.
+    """
+    eligible = eligible and mode == "on"
+    try:
+        if eligible:
+            _ensure_label(repo)
+            _label_api(
+                f"repos/{repo}/issues/{number}/labels", "POST", {"labels": [AUTOMERGE_LABEL]}
+            )
+        else:
+            try:
+                _label_api(f"repos/{repo}/issues/{number}/labels/{AUTOMERGE_LABEL}", "DELETE")
+            except github.GitHubError as exc:
+                if not _missing(exc):
+                    raise
+    except Exception as exc:  # a label is a convenience; the check run already stands
+        action = "add" if eligible else "remove"
+        log(f"#{number}: couldn't {action} the `{AUTOMERGE_LABEL}` label: {exc}")
+
+
 # --- entry points -----------------------------------------------------------------
 
 
@@ -301,14 +393,21 @@ def evaluate_pr(
 ) -> Eligibility:
     cfg = settings()
     snapshot, _proofs = collect(repo, repo_dir, number, review)
+    # Proofs take minutes to fetch. An evaluation started by an AI review run doesn't
+    # share the PR's concurrency group, so a `hold` (or an override label, or a switch
+    # to draft) added meanwhile has its own evaluation running alongside, which may
+    # finish first: judge the labels as they are now, not as collected.
+    fresh = github.pull_request(repo, number)
+    snapshot.pr = {**snapshot.pr, "labels": fresh.get("labels", []), "draft": fresh.get("draft")}
     result = evaluate(snapshot)
-    # The head may have moved while proofs were fetched: then this record is stale.
-    if github.pull_request(repo, number)["head"]["sha"] != result.head_sha:
+    # The head may have moved too: then this record is stale.
+    if fresh["head"]["sha"] != result.head_sha:
         log(f"#{number}: superseded by a newer push; not recording")
         return result
     if post and cfg["mode"] in ("shadow", "on"):
         previous = record.latest(repo, result.head_sha, cfg["app_id"])
         record.write(repo, result, previous, cfg["mode"])
+        sync_label(repo, number, result.eligible, cfg["mode"])
     for item in result.items:
         log(f"#{number}: {'ok ' if item.ok else 'NO '} {item.id} {item.detail}")
     return result
@@ -334,6 +433,18 @@ def _merge_reason(snapshot: Snapshot, repo_dir: Path) -> str:
     return "; ".join(parts or ["every check passed"]) + "; see the Auto-merge check."
 
 
+def checks_only_pending(checks: dict[str, str]) -> bool:
+    """True when every check that isn't green is merely still running."""
+    not_green = [
+        state
+        for name, state in checks.items()
+        if name != SELF_CONTEXT
+        and name not in IGNORED_CONTEXTS
+        and state not in ("success", "neutral", "skipped")
+    ]
+    return bool(not_green) and all(state == "pending" for state in not_green)
+
+
 def _merge_one(
     repo: str, repo_dir: Path, pr: dict, cfg: dict, dry_run: bool, window: datetime | None
 ) -> str:
@@ -342,6 +453,11 @@ def _merge_one(
     number, sha = pr["number"], pr["head"]["sha"]
     previous = record.latest(repo, sha, cfg["app_id"])
     since = record.eligible_since(previous, sha)
+    # A label from an earlier head whose new head never got a record (its AI review
+    # failed, or its evaluation did), or from before a switch to shadow mode.
+    labelled = AUTOMERGE_LABEL in {label.get("name") for label in pr.get("labels", [])}
+    if labelled and not dry_run and (since is None or cfg["mode"] != "on"):
+        sync_label(repo, number, False, cfg["mode"])
     if since is None:
         return "not eligible"
     # Not due yet: come back later. Evaluating now would fail E20 and record "not
@@ -359,8 +475,13 @@ def _merge_one(
         failed = {i.id for i in result.failures}
         if snapshot.pr.get("mergeable") is None and failed <= {"E18", "E20"}:
             return "waiting: GitHub has not computed mergeability yet"
+        # Checks still running (a label change re-runs some of them) are not a reason
+        # either: wait for them rather than end the streak.
+        if failed == {"E16"} and checks_only_pending(snapshot.checks):
+            return "waiting: checks are still running"
         if not dry_run:
             record.write(repo, result, previous, cfg["mode"])
+            sync_label(repo, number, False, cfg["mode"])
         return "no longer eligible: " + "; ".join(f"{i.id} {i.detail}" for i in result.failures)
     if cfg["mode"] != "on" or dry_run:
         return "would merge"

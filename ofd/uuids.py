@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from ofd.builder.utils import generate_canonical_uuid
-from ofd.merge import size_dedupe_key
+from ofd.merge import SizePair, pair_sizes
 
 __all__ = [
     "UUID_RE",
@@ -148,6 +148,10 @@ def assign_uuid(entity: Entity, value: str) -> None:
     entity.obj.update(ordered)
 
 
+def _norm_uuid(value: Any) -> str:
+    return value.strip().lower() if isinstance(value, str) else ""
+
+
 def _absorb_moved_from(target: dict[str, Any], source: dict[str, Any]) -> list[str]:
     """Union ``source``'s uuid (and its own ``moved_from``) into ``target['moved_from']``.
 
@@ -156,19 +160,15 @@ def _absorb_moved_from(target: dict[str, Any], source: dict[str, Any]) -> list[s
     flatten because the source's existing ``moved_from`` is carried over too. The
     target's own uuid is never recorded (no self-redirect). Returns the UUIDs added.
     """
-
-    def _norm(value: Any) -> str:
-        return value.strip().lower() if isinstance(value, str) else ""
-
-    target_uuid = _norm(target.get("uuid"))
+    target_uuid = _norm_uuid(target.get("uuid"))
 
     candidates: list[str] = []
-    source_uuid = _norm(source.get("uuid"))
+    source_uuid = _norm_uuid(source.get("uuid"))
     if source_uuid:
         candidates.append(source_uuid)
     existing_source_moved = source.get("moved_from")
     if isinstance(existing_source_moved, list):
-        candidates.extend(_norm(item) for item in existing_source_moved if _norm(item))
+        candidates.extend(_norm_uuid(item) for item in existing_source_moved if _norm_uuid(item))
 
     if not candidates:
         return []
@@ -190,7 +190,55 @@ def _absorb_moved_from(target: dict[str, Any], source: dict[str, Any]) -> list[s
     return added
 
 
-def record_moved_from(target_dir: Path, source_dir: Path) -> list[str]:
+def _pair_unmerged_sizes(target: list, source: list, live: set[str]) -> list[SizePair]:
+    """Pair spools with :func:`ofd.merge.pair_sizes` when no recorded pairing exists.
+
+    Source spools whose uuid is already live in ``target`` (copied across whole) are
+    left out, and so are those copies, so a copy can't take a partner from another
+    spool. Indices in the result refer to the full ``target`` and ``source`` lists.
+    """
+    copied = {_norm_uuid(s.get("uuid")) for s in source if isinstance(s, dict)} & live
+    source_indices = [
+        i
+        for i, s in enumerate(source)
+        if isinstance(s, dict) and _norm_uuid(s.get("uuid")) not in live
+    ]
+    target_indices = [
+        i
+        for i, t in enumerate(target)
+        if isinstance(t, dict) and _norm_uuid(t.get("uuid")) not in copied
+    ]
+    pairs = pair_sizes([target[i] for i in target_indices], [source[i] for i in source_indices])
+    return [(source_indices[s], target_indices[t] if t is not None else None) for s, t in pairs]
+
+
+def _record_size_moves(target: list, source: list, pairs: list[SizePair] | None) -> list[str]:
+    """Record each paired source spool's identity on its target partner (see record_moved_from)."""
+    live = {_norm_uuid(t.get("uuid")) for t in target if isinstance(t, dict)} - {""}
+    if pairs is None:
+        pairs = _pair_unmerged_sizes(target, source, live)
+
+    recorded: list[str] = []
+    for source_index, target_index in pairs:
+        if target_index is None or source_index >= len(source) or target_index >= len(target):
+            continue
+        spool, partner = source[source_index], target[target_index]
+        if not isinstance(spool, dict) or not isinstance(partner, dict):
+            continue
+        spool_uuid = _norm_uuid(spool.get("uuid"))
+        if spool_uuid in live and spool_uuid != _norm_uuid(partner.get("uuid")):
+            # The spool also lives on in the target as a row of its own; that copy
+            # keeps its identity, so redirecting it as well would collide.
+            continue
+        recorded.extend(_absorb_moved_from(partner, spool))
+    return recorded
+
+
+def record_moved_from(
+    target_dir: Path,
+    source_dir: Path,
+    size_pairs: dict[Path, list[SizePair]] | None = None,
+) -> list[str]:
     """Record a to-be-deleted source's canonical UUIDs onto the surviving target.
 
     Call this right before ``source_dir`` is removed, after its data has been merged
@@ -200,10 +248,15 @@ def record_moved_from(target_dir: Path, source_dir: Path) -> list[str]:
     it already carried — into the target entity's ``moved_from`` so old references
     still resolve.
 
-    Dict files (brand/material/filament/variant/store.json) pair 1:1; ``sizes.json``
-    spools pair by ``(filament_weight, diameter)``. Unmatched source entities were
-    copied wholesale by the merge (keeping their uuid), so they need no redirect.
-    Returns the list of former UUIDs recorded (target files are persisted in place).
+    Dict files (brand/material/filament/variant/store.json) pair 1:1. ``sizes.json``
+    spools pair as :func:`ofd.merge.merge_sizes` paired them. Pass ``size_pairs``, the
+    dict :func:`ofd.merge.merge_trees` filled during the merge, so each source spool's
+    uuid lands on exactly the spool it was merged into; a sizes file with no entry in
+    it was copied rather than merged. Without ``size_pairs`` the spools are paired
+    afresh with :func:`ofd.merge.pair_sizes`, which is only reliable on an unmerged
+    target. Either way, a source spool whose uuid is still live in the target (the
+    merge appended it as a spool of its own) is never redirected. Returns the list of
+    former UUIDs recorded (target files are persisted in place).
     """
     recorded: list[str] = []
     if not source_dir.is_dir() or not target_dir.is_dir():
@@ -220,28 +273,15 @@ def record_moved_from(target_dir: Path, source_dir: Path) -> list[str]:
         if source_data is None or target_data is None:
             continue
 
-        changed = False
+        added: list[str] = []
         if isinstance(source_data, dict) and isinstance(target_data, dict):
             added = _absorb_moved_from(target_data, source_data)
-            recorded.extend(added)
-            changed = bool(added)
         elif isinstance(source_data, list) and isinstance(target_data, list):
-            target_by_key: dict[tuple, dict[str, Any]] = {}
-            for entry in target_data:
-                if isinstance(entry, dict):
-                    target_by_key.setdefault(size_dedupe_key(entry), entry)
-            for entry in source_data:
-                if not isinstance(entry, dict):
-                    continue
-                match = target_by_key.get(size_dedupe_key(entry))
-                if match is None:
-                    continue
-                added = _absorb_moved_from(match, entry)
-                if added:
-                    recorded.extend(added)
-                    changed = True
+            pairs = size_pairs.get(rel, []) if size_pairs is not None else None
+            added = _record_size_moves(target_data, source_data, pairs)
 
-        if changed:
+        if added:
+            recorded.extend(added)
             save_container(target_file, target_data)
 
     return recorded

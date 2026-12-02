@@ -3,6 +3,7 @@
     "uuid": "baf0570d-0899-4385-a1fc-8617506b6ab4",
     "filament_weight": 1000,
     "diameter": 1.75,
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "crealitystore",
@@ -14,11 +15,24 @@
     "uuid": "aada6946-356b-4dea-b66d-324ed6c9c7d0",
     "filament_weight": 1000,
     "diameter": 1.75,
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "crealitystore",
         "url": "https://store.creality.com/products/hyper-series-pla-3d-printing-filament-1kg"
       }
     ]
+  },
+  {
+    "uuid": "defe3dcc-b1b0-4d9c-bc31-04a4db62fcba",
+    "filament_weight": 750,
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "d583b9d4-f014-473f-8667-f888561ab8b1",
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "discontinued": false
   }
 ]

@@ -5,11 +5,24 @@
     "diameter": 1.75,
     "gtin": "6971636403579",
     "article_number": "3301020042",
+    "discontinued": false,
     "purchase_links": [
       {
         "store_id": "crealitystore",
         "url": "https://store.creality.com/products/hyper-abs"
       }
     ]
+  },
+  {
+    "uuid": "06fd3238-629e-4b68-ba66-57c87a98343c",
+    "filament_weight": 750,
+    "diameter": 1.75,
+    "discontinued": false
+  },
+  {
+    "uuid": "ce396811-2851-4b35-9f83-e307391df01f",
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "discontinued": false
   }
 ]

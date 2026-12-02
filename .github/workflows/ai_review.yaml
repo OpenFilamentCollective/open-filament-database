@@ -37,10 +37,12 @@ name: AI review
 #
 # WHAT IT POSTS
 #
-#   One summary comment per PR (found by its marker, edited in place) with a
-#   "LGTM & merge" link to the webui (repo variable OFD_WEBUI_URL), plus, per model
-#   pass, one COMMENT review whose inline comments carry findings and ```suggestion```
-#   blocks for researched data. It never approves, requests changes or pushes.
+#   One summary comment per PR (found by its marker, edited in place) with only what
+#   the contributor needs, and a "LGTM & merge" link to the webui (repo variable
+#   OFD_WEBUI_URL), plus, per model pass, one COMMENT review whose inline comments
+#   carry findings and ```suggestion``` blocks for researched data. It never
+#   approves, requests changes or pushes. The model and its cost, sustainability
+#   problems, unreadable sources and proofs go to the job summary of the run.
 #
 # FORK SAFETY
 #
@@ -262,10 +264,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OFD_WEBUI_URL: ${{ vars.OFD_WEBUI_URL }}
           DROP: ${{ steps.pr.outputs.drop }}
-          # The comment's "Auto-merge:" line runs the Auto-merge check's own checklist.
-          OFD_AUTOMERGE: ${{ vars.OFD_AUTOMERGE }}
-          OFD_AUTOMERGE_APP_ID: ${{ vars.OFD_REPO_BOT_APP_ID }}
-          OFD_AUTOMERGE_BLOCKED_USERS: ${{ vars.OFD_AUTOMERGE_BLOCKED_USERS }}
         run: |
           flags=()
           [ "$DROP" = true ] && flags+=(--drop-override)

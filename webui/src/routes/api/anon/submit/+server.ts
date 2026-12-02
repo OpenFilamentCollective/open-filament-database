@@ -14,6 +14,7 @@ import { checkRateLimit } from '$lib/server/rateLimit';
 import type { Job } from '$lib/server/jobManager';
 import crypto from 'crypto';
 import { acceptedCurrentTerms, CONTRIBUTION_TERMS_REQUIRED_ERROR } from '$lib/contributionTerms';
+import { sameEmail } from '$lib/utils/email';
 
 export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
 	// 1. Check feature flag
@@ -86,7 +87,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 		if (!existing) {
 			return json({ error: 'Unknown submission to add to.' }, { status: 404 });
 		}
-		if (!spUser.email || existing.email !== spUser.email) {
+		if (!sameEmail(existing.email, spUser.email)) {
 			return json({ error: 'That submission belongs to someone else.' }, { status: 403 });
 		}
 		if (existing.status !== 'open' && existing.status !== 'changes_requested') {
@@ -148,7 +149,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 					title,
 					description
 				})
-			: await createAnonPR({ uuid, changes, images: images || {}, title, description });
+			: await createAnonPR({ uuid, changes, images: images || {}, title, description, acceptedTerms: true });
 
 		// The PR may have merged or had its branch deleted between the client's last status
 		// poll and now. Falling back to a new PR is better than losing the contributor's work.
@@ -162,7 +163,8 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 				changes,
 				images: images || {},
 				title,
-				description
+				description,
+				acceptedTerms: true
 			});
 		}
 
