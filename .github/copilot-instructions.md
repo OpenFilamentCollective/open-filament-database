@@ -452,8 +452,8 @@ The repository includes structured templates for community contributions:
 
 Every PR description needs the template's "Contribution terms" checkbox, or the required
 `Contribution terms` check fails. Agents: see "Pull request descriptions" in
-[`AGENTS.md`](../AGENTS.md). Only tick the box when the human you work for has accepted
-the terms.
+[`AGENTS.md`](../AGENTS.md): ask the human you work for whether they accept the terms,
+then tick or leave the box in the PR body based on their answer.
 
 ## Using These Instructions
 
