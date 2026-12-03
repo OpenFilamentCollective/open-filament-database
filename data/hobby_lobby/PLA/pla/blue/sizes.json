@@ -5,7 +5,7 @@
     "article_number": "2589646",
     "uuid": "6e9cdf7c-2efc-48bb-8add-4ffa4f1f0382",
     "spool_refill": false,
-    "empty_spool_weight": 250,
+    "empty_spool_weight": 172,
     "spool_core_diameter": 100,
     "discontinued": false
   }
