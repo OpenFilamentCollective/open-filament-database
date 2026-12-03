@@ -3,5 +3,8 @@
   "id": "light_gilded_gold",
   "name": "Light Gilded Gold",
   "color_hex": "#AC906A",
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }

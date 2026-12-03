@@ -2,5 +2,8 @@
   "uuid": "a5c92311-c0c0-49c6-b764-e9b3eaaf856f",
   "id": "green_purple",
   "name": "Green Purple",
-  "color_hex": "#725F7C"
+  "color_hex": "#725F7C",
+  "traits": {
+    "silk": true
+  }
 }

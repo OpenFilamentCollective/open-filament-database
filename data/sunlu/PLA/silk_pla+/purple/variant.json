@@ -2,5 +2,8 @@
   "uuid": "b2477a88-2f78-48b1-986f-5094db1f5d1d",
   "id": "purple",
   "name": "Purple",
-  "color_hex": "#A54DCF"
+  "color_hex": "#A54DCF",
+  "traits": {
+    "silk": true
+  }
 }
