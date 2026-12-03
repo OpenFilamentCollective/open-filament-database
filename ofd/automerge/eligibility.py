@@ -65,7 +65,14 @@ SELF_CONTEXT = "Auto-merge"
 # Checks that never block. The brand sign-off relay's job only wakes brand_signoff.yaml,
 # which runs whatever the relay's outcome and posts the required `Brand sign-off`
 # status itself; a relay broken on an old PR branch (#827) must not hold a PR forever.
-IGNORED_CONTEXTS = ("relay",)
+# "Evaluate" and "Merge sweep" are auto_merge.yaml's own jobs: a pull_request_target
+# evaluation runs inside "Evaluate", whose check run on the PR head is still pending
+# while it judges E16, so counting it made every such evaluation hold the PR.
+IGNORED_CONTEXTS = ("relay", "Evaluate", "Merge sweep")
+# Judged only by the Auto-merge check: the other checks are still running when the
+# review comment is posted, GitHub computes mergeability lazily, and E19/E20 are
+# merge-time only. The comment's auto-merge line shows every other condition.
+LATER = ("E16", "E18", "E19", "E20")
 
 
 @dataclass
@@ -243,6 +250,11 @@ def evaluate(s: Snapshot, at_merge: bool = False) -> Eligibility:
     return Eligibility(all(i.ok for i in items), head, items)
 
 
+def review_items(s: Snapshot) -> list[Item]:
+    """Every condition ``evaluate`` checks except ``LATER``: what the review comment shows."""
+    return [i for i in evaluate(s).items if i.id not in LATER]
+
+
 def content_items(
     review: dict,
     leaves: list,
@@ -254,7 +266,7 @@ def content_items(
 ) -> list[Item]:
     """E9-E15 and E22: what the PR's content and its review say, without GitHub state.
 
-    Part of ``evaluate``.
+    Part of ``evaluate``; the review comment goes through ``review_items``, never here.
     """
     items: list[Item] = []
 

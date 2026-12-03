@@ -657,12 +657,46 @@ def test_model_findings_go_inline_only_on_diff_lines(repo):
     assert [f["message"] for f in not_placed] == ["Elsewhere"]
 
 
-def test_footer_links_the_merge_page_and_the_editor():
-    text = summary(
-        {"pr": 7, "head_sha": "a" * 40, "findings": []},
-        merge_url="https://editor.example/review/merge/7",
-        editor_url="https://editor.example/submissions/7",
-    )
+def test_footer_links_the_merge_page_and_the_editor_only_with_something_to_fix():
+    finding = {"level": "error", "path": "data/x/brand.json", "message": "Typo"}
+    links = {
+        "merge_url": "https://editor.example/review/merge/7",
+        "editor_url": "https://editor.example/submissions/7",
+    }
+    text = summary({"pr": 7, "head_sha": "a" * 40, "findings": [finding]}, **links)
     assert "[✅ LGTM & merge](https://editor.example/review/merge/7)" in text
     assert "[✏️ Fix in the web editor](https://editor.example/submissions/7)" in text
+    clean = summary({"pr": 7, "head_sha": "a" * 40, "findings": []}, **links)
+    assert "Fix in the web editor" not in clean
+    assert "LGTM & merge" in clean
     assert "Fix in the web editor" not in summary({"pr": 7, "head_sha": "a" * 40, "findings": []})
+
+
+def _with_automerge(mode="on", failing=()):
+    items = [{"id": "E1", "ok": True, "detail": "auto-merge is on"}]
+    items += [{"id": i, "ok": False, "detail": d} for i, d in failing]
+    return {
+        "pr": 7,
+        "head_sha": "a" * 40,
+        "findings": [],
+        "has_data": True,
+        "automerge": {"mode": mode, "items": items},
+    }
+
+
+def test_the_auto_merge_line_says_it_can_merge_when_nothing_holds_it():
+    text = summary(_with_automerge(), merge_url="https://x/review/merge/7")
+    assert "🤖 **Auto-merge:** can merge on its own at 22:00 Copenhagen time" in text
+    # Above the maintainer link, which stays the last line.
+    assert text.index("Auto-merge:") < text.index("LGTM & merge")
+
+
+def test_the_auto_merge_line_names_what_holds_it():
+    text = summary(_with_automerge(failing=[("E10", "1 changed value(s) unproven")]))
+    assert "🤖 **Auto-merge:** needs a maintainer: E10 1 changed value(s) unproven." in text
+
+
+def test_the_auto_merge_line_outside_on_mode_and_without_data():
+    assert "a maintainer merges this" in summary(_with_automerge(mode="shadow"))
+    assert "Auto-merge:" not in summary({**_with_automerge(), "has_data": False})
+    assert "Auto-merge:" not in summary({**_with_automerge(), "automerge": None})

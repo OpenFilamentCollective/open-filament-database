@@ -45,7 +45,7 @@ name: Auto-merge
 # and removed when it doesn't; the sweep also removes it from a PR with no eligible
 # record at its head, and in shadow mode from every PR. A closed PR keeps whatever it
 # had. The label is created on first use. It is set with GITHUB_TOKEN
-# (OFD_LABEL_TOKEN), so changing it starts no workflow run: no evaluation, and no
+# (OFD_LABEL_TOKEN, with issues and pull-requests write), so changing it starts no workflow run: no evaluation, and no
 # re-run of the uuid continuity or brand sign-off checks. It decides nothing: the
 # check does. To switch auto-merge off, delete the label from the repo (Issues ->
 # Labels) as well: off mode runs nothing, so nothing else would remove it.
@@ -101,6 +101,7 @@ jobs:
     permissions:
       contents: read
       issues: write  # GITHUB_TOKEN sets the `auto-merge` label: see LABEL above
+      pull-requests: write  # ...and a PR's labels also need this, or GitHub answers 403
     # Not for the sweep: schedule, or a dispatch without a PR number.
     # (Filtered in the first step, so the job-level `if` stays readable.)
     concurrency:
@@ -187,6 +188,7 @@ jobs:
     permissions:
       contents: read
       issues: write  # GITHUB_TOKEN removes stale `auto-merge` labels: see LABEL above
+      pull-requests: write  # ...and a PR's labels also need this, or GitHub answers 403
     concurrency:
       group: auto-merge-sweep
       cancel-in-progress: false

@@ -323,6 +323,28 @@ def flipflop_line(ff: dict) -> str:
     )
 
 
+def automerge_line(result: dict) -> list[str]:
+    """One line: whether auto-merge can take this PR, from ``review_items`` (#835).
+
+    ``result["automerge"]`` leaves out what only the Auto-merge check can judge (the
+    other checks, mergeability, the hour), so this never promises more than it does.
+    """
+    status = result.get("automerge")
+    if not status or not result.get("has_data"):
+        return []
+    holds = [f"{i['id']} {quiet(i['detail'])}" for i in status.get("items") or [] if not i["ok"]]
+    if status.get("mode") != "on":
+        verdict = "off, a maintainer merges this."
+    elif holds:
+        verdict = f"needs a maintainer: {'; '.join(holds[:3])}."
+    else:
+        verdict = (
+            "can merge on its own at 22:00 Copenhagen time once every check is green "
+            "(label `hold` to stop it)."
+        )
+    return [f"🤖 **Auto-merge:** {verdict}", ""]
+
+
 def summary(result: dict, previous_ai: str = "", merge_url: str = "", editor_url: str = "") -> str:
     lines = [
         MARKER,
@@ -344,10 +366,12 @@ def summary(result: dict, previous_ai: str = "", merge_url: str = "", editor_url
     issues += [flipflop_line(ff) for ff in result.get("flipflops") or []]
     if issues:
         lines += issues + [""]
-    if editor_url:
+    if editor_url and issues:
         # The web editor's feedback page: loads the PR with its review comments, for the
         # contributor (or a maintainer) to fix there. See webui/src/routes/submissions.
+        # Only when there is something to fix.
         lines += [f"[✏️ Fix in the web editor]({editor_url})", ""]
+    lines += automerge_line(result)
     if merge_url:
         lines.append(f"**Maintainers:** [✅ LGTM & merge]({merge_url})")
     return "\n".join(lines).rstrip() + "\n"

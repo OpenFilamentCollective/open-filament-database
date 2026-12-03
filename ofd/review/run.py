@@ -490,6 +490,38 @@ def run_url() -> str:
     return f"{server}/{repo}/actions/runs/{run}" if server and repo and run else ""
 
 
+def automerge_status(repo: str, result: dict, pr: dict) -> dict:
+    """The Auto-merge checklist as it stands for this review, from ``evaluate`` itself.
+
+    Same snapshot the Auto-merge check builds, from what the review already has; only
+    ``eligibility.LATER`` (other checks, mergeability, merge-time checks) is left out,
+    so the comment's line can't promise a merge the check won't do (#835).
+    """
+    # Imported here: ofd.automerge.merge imports this module.
+    from ofd.automerge.eligibility import Snapshot, review_items
+    from ofd.automerge.merge import settings
+    from ofd.automerge.proof import Leaf
+
+    cfg = settings()
+    snapshot = Snapshot(
+        mode=cfg["mode"],
+        has_token=cfg["has_token"],
+        pr=pr,
+        raw_diff=[tuple(row) for row in result.get("raw_diff") or []],
+        review=result,
+        leaves=[Leaf(**d) for d in result.get("leaves") or []],
+        proofs=result.get("proofs") or {},
+        finding_verdicts=result.get("finding_verdicts") or [],
+        claims=result.get("claimed_brands") or {},
+        checks={"Sustainability sources": result["sustainability"]["gate"]["state"]},
+        ruleset_contexts=[],
+        reviews=github.api_list(f"repos/{repo}/pulls/{result['pr']}/reviews?per_page=100"),
+        blocked_users=cfg["blocked"],
+    )
+    items = review_items(snapshot)
+    return {"mode": cfg["mode"], "items": [asdict(i) for i in items]}
+
+
 def render(result: dict, previous_body: str = "") -> str:
     return summary(
         result,
@@ -587,6 +619,12 @@ def post(repo: str, result: dict, drop_override: bool = False) -> int:
             f"#{number}: head moved to {current['head']['sha'][:7]} during the review; not commenting"
         )
         return 1 if sus["gate"]["state"] != "success" else 0
+
+    try:
+        result["automerge"] = automerge_status(repo, result, current)
+    except Exception as exc:  # no line beats a wrong one; the Auto-merge check stands
+        log(f"#{number}: couldn't evaluate auto-merge for the comment: {exc}")
+        result["automerge"] = None
 
     existing = github.find_marker_comment(repo, number, MARKER)
     # Code-only PRs get a comment only when the gate has something to say.

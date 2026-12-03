@@ -358,16 +358,21 @@ def _ensure_label(repo: str) -> None:
     _LABEL_READY.add(repo)
 
 
-def sync_label(repo: str, number: int, eligible: bool, mode: str) -> None:
+def sync_label(
+    repo: str, number: int, eligible: bool, mode: str, labelled: bool | None = None
+) -> None:
     """Mirror the Auto-merge check in the PR list: the ``auto-merge`` label while eligible.
 
     Added only in mode ``on``. In any other mode nothing merges, so the label is only
     ever removed: one left from before a switch to shadow mode would promise a merge.
     A closed PR keeps the label it had, whoever merged or closed it. The check run
     decides everything: a label that can't be set is logged and never fails the
-    evaluation.
+    evaluation. ``labelled`` (False: the PR is known not to carry the label) skips a
+    removal that has nothing to remove.
     """
     eligible = eligible and mode == "on"
+    if not eligible and labelled is False:
+        return
     try:
         if eligible:
             _ensure_label(repo)
@@ -407,7 +412,8 @@ def evaluate_pr(
     if post and cfg["mode"] in ("shadow", "on"):
         previous = record.latest(repo, result.head_sha, cfg["app_id"])
         record.write(repo, result, previous, cfg["mode"])
-        sync_label(repo, number, result.eligible, cfg["mode"])
+        labelled = AUTOMERGE_LABEL in {label.get("name") for label in fresh.get("labels", [])}
+        sync_label(repo, number, result.eligible, cfg["mode"], labelled)
     for item in result.items:
         log(f"#{number}: {'ok ' if item.ok else 'NO '} {item.id} {item.detail}")
     return result

@@ -24,13 +24,15 @@ The summary comment holds only what the contributor needs:
 - what to fix, each with its source where there is one: script findings, AI findings that couldn't go on a line of the diff, values that went back and forth, and data found outside the diff to add by hand;
 - how many comments and suggestions are on the diff;
 - one line when the sustainability data or a claimed brand holds the PR;
+- a **✏️ Fix in the web editor** link, only when there is something to fix;
+- one **🤖 Auto-merge:** line: whether the PR can merge on its own tonight, or what needs a maintainer. It leaves out what only the Auto-merge check can judge (the other checks, conflicts, the hour), so the check still decides;
 - at the end, the maintainers' **LGTM & merge** link.
 
 On the diff, a comment is a finding and its source, and a suggestion lists each value with its source.
 
 What used to be in the comment for maintainers is elsewhere now:
 
-- whether the PR auto-merges: the `auto-merge` label, and the reasons on the **Auto-merge** check;
+- the full auto-merge checklist: the `auto-merge` label, and the reasons on the **Auto-merge** check;
 - the model and its cost, why an AI review didn't complete, the sustainability problems, who set a back-and-forth value when, sources that couldn't be read, and which changed values were proven: the job summary of the AI review run (the `Sustainability sources` check's Details link opens it);
 - everything else: the run's `ai-review-<PR>` artifact (`review.json`).
 
@@ -75,6 +77,6 @@ Web-editor contributors (often without a GitHub account) see the PR's review com
 - **Resolve a thread** to drop it, e.g. an AI finding that is wrong.
 - **Close the PR** to hand it back: the contributor is sent the feedback and a link to fix it in the editor, and resubmitting opens a new PR.
 - **Close with a comment starting "Reject"** ("Rejected: duplicate of #800") to turn it down instead; the rest of the comment is sent as the reason.
-- **"Fix in the web editor"** in the AI summary footer loads the PR into the editor for you too, to push a fix yourself.
+- **"Fix in the web editor"** in the AI summary footer (shown when the review found something to fix) loads the PR into the editor for you too, to push a fix yourself.
 
 Known gaps are listed in [ai-review-known-issues.md](ai-review-known-issues.md).

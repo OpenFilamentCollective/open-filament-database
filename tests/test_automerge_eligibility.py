@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from ofd.automerge.eligibility import REQUIRED_CONTEXTS, Snapshot, evaluate
+from ofd.automerge.eligibility import LATER, REQUIRED_CONTEXTS, Snapshot, evaluate, review_items
 from ofd.automerge.proof import Leaf
 
 SHA = "a" * 40
@@ -118,9 +118,30 @@ def test_each_condition_alone_blocks(item):
     assert item in [i.id for i in result.failures]
 
 
-def test_every_condition_is_tested():
+@pytest.mark.parametrize("item", sorted(set(BREAKS) - set(LATER), key=lambda k: int(k[1:])))
+def test_each_condition_alone_shows_in_the_review_comment(item):
+    """The comment's "Auto-merge:" line comes from ``review_items``: it must never say
+    it can merge while the check would hold the PR (#835)."""
+    snapshot = copy.deepcopy(green())
+    BREAKS[item](snapshot)
+    assert item in [i.id for i in review_items(snapshot) if not i.ok]
+
+
+def test_every_condition_is_tested_or_left_to_the_check():
     ids = {i.id for i in evaluate(green(), at_merge=True).items}
     assert ids == set(BREAKS)
+    assert set(LATER) <= ids
+
+
+def test_auto_merges_own_running_job_does_not_hold_the_pr():
+    """A pull_request_target evaluation runs in auto_merge.yaml's "Evaluate" job, whose
+    check run on the head is pending while it judges E16."""
+    snapshot = green()
+    snapshot.checks.update({"Evaluate": "pending", "Merge sweep": "skipped"})
+    assert evaluate(snapshot, at_merge=True).eligible
+    snapshot.checks["Evaluate brand sign-off"] = "pending"
+    result = evaluate(snapshot, at_merge=True)
+    assert [i.id for i in result.failures] == ["E16"]
 
 
 @pytest.mark.parametrize(
