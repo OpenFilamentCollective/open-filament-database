@@ -3,5 +3,8 @@
   "id": "silke_red",
   "name": "Silke Red",
   "color_hex": "#C9372C",
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }

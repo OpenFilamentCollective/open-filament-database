@@ -3,5 +3,8 @@
   "id": "silver",
   "name": "Silver",
   "color_hex": "#C4C4C4",
-  "discontinued": false
+  "discontinued": false,
+  "traits": {
+    "silk": true
+  }
 }
