@@ -82,7 +82,16 @@ def test_the_comment_is_for_the_contributor_and_the_rest_goes_to_the_run(monkeyp
 
     assert run.post("o/r", _result()) == 0
     (body,) = fake.comments
-    for gone in ("Auto-merge", "actions/runs", "claude-haiku", "$0.02", "aaaaaaa", "acme.example"):
+    # One short auto-merge line stays; its reasoning is on the Auto-merge check.
+    assert "🤖 **Auto-merge:** off, a maintainer merges this." in body
+    for gone in (
+        "Auto-merge check",
+        "actions/runs",
+        "claude-haiku",
+        "$0.02",
+        "aaaaaaa",
+        "acme.example",
+    ):
         assert gone not in body.replace(f"sha={HEAD}", "")
     assert body.rstrip().splitlines()[-1] == (
         "**Maintainers:** [✅ LGTM & merge](https://ofd.example/review/merge/1)"

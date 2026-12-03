@@ -350,6 +350,16 @@ def test_an_ineligible_pr_loses_the_label_and_a_missing_one_is_fine(label_gh):
     assert gh.calls == [("DELETE", "repos/o/r/issues/7/labels/auto-merge", None)]
 
 
+def test_a_pr_known_to_be_unlabelled_is_left_alone(label_gh):
+    """No DELETE for a label the PR doesn't carry: each one was a 403/404 in the log."""
+    gh = label_gh()
+    merge.sync_label("o/r", 7, False, "on", False)
+    merge.sync_label("o/r", 7, True, "shadow", False)
+    assert gh.calls == []
+    merge.sync_label("o/r", 7, False, "on", True)
+    assert gh.calls == [("DELETE", "repos/o/r/issues/7/labels/auto-merge", None)]
+
+
 def test_shadow_and_off_modes_only_ever_unlabel(label_gh):
     """Nothing merges outside `on`, so a label left from it must not stay."""
     gh = label_gh()
@@ -422,7 +432,7 @@ def test_evaluate_pr_labels_right_after_recording(monkeypatch):
     monkeypatch.setattr(record, "write", lambda *a, **k: calls.append("record"))
     monkeypatch.setattr(merge, "sync_label", lambda *a: calls.append(("label", *a)))
     merge.evaluate_pr("o/r", ROOT, 7, None, post=True)
-    assert calls == ["record", ("label", "o/r", 7, True, "on")]
+    assert calls == ["record", ("label", "o/r", 7, True, "on", False)]
     calls.clear()
     merge.evaluate_pr("o/r", ROOT, 7, None, post=False)
     assert calls == []
