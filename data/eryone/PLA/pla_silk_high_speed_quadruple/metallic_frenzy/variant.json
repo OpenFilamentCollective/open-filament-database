@@ -4,6 +4,7 @@
   "name": "Metallic Frenzy",
   "color_hex": "#8e899d",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

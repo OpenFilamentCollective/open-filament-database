@@ -4,6 +4,7 @@
   "name": "Aurora Dream",
   "color_hex": "#344161",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

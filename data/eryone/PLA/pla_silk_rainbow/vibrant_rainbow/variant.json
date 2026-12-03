@@ -2,5 +2,8 @@
   "uuid": "1ecd513b-bf23-4aa6-8c91-3f850ada4fef",
   "id": "vibrant_rainbow",
   "name": "Vibrant rainbow",
-  "color_hex": "#c7a0d8"
+  "color_hex": "#c7a0d8",
+  "traits": {
+    "silk": true
+  }
 }

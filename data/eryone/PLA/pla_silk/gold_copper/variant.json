@@ -2,5 +2,8 @@
   "uuid": "f14658ec-91d3-467f-8298-f37f6448926f",
   "id": "gold_copper",
   "name": "Gold&Copper",
-  "color_hex": "#cf7c41"
+  "color_hex": "#cf7c41",
+  "traits": {
+    "silk": true
+  }
 }

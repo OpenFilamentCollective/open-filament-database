@@ -2,5 +2,8 @@
   "uuid": "858ebad9-da9c-4283-baff-0af14fa5d840",
   "id": "sapphire_green_orange_red_gold",
   "name": "Sapphire green & Orange red & Gold",
-  "color_hex": "#f2b7a7"
+  "color_hex": "#f2b7a7",
+  "traits": {
+    "silk": true
+  }
 }

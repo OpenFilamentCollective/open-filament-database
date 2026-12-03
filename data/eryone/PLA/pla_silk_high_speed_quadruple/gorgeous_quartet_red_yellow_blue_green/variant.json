@@ -4,6 +4,7 @@
   "name": "Gorgeous Quartet (Red & Yellow & Blue & Green)",
   "color_hex": "#563d2c",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

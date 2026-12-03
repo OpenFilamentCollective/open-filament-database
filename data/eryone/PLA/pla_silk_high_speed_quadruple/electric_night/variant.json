@@ -4,6 +4,7 @@
   "name": "Electric Night",
   "color_hex": "#9a4942",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

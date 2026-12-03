@@ -4,6 +4,7 @@
   "name": "Royal Essence",
   "color_hex": "#3a6663",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }

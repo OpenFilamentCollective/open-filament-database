@@ -2,5 +2,8 @@
   "uuid": "22ce0e9f-d050-4349-af52-fa06a6bd514d",
   "id": "black_dark_green",
   "name": "Black & dark green",
-  "color_hex": "#063b46"
+  "color_hex": "#063b46",
+  "traits": {
+    "silk": true
+  }
 }

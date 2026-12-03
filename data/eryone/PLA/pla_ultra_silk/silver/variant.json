@@ -2,5 +2,8 @@
   "uuid": "3c0ae30a-58fe-4905-9d33-4dcd7bc8ef9b",
   "id": "silver",
   "name": "Silver",
-  "color_hex": "#84aabd"
+  "color_hex": "#84aabd",
+  "traits": {
+    "silk": true
+  }
 }

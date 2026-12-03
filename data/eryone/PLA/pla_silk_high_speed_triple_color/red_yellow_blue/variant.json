@@ -4,6 +4,7 @@
   "name": "Red & Yellow & Blue",
   "color_hex": "#b58595",
   "traits": {
+    "silk": true,
     "high_flow": true
   }
 }
