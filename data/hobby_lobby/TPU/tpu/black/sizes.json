@@ -1,9 +1,10 @@
 [
   {
+    "uuid": "13609138-da5d-4b3b-916c-1e32b97598e1",
     "filament_weight": 1000,
     "diameter": 1.75,
-    "article_number": "2645380",
     "empty_spool_weight": 172,
-    "spool_core_diameter": 100
+    "spool_core_diameter": 100,
+    "article_number": "2645380"
   }
 ]

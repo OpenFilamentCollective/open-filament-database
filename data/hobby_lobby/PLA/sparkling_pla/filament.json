@@ -1,8 +1,9 @@
 {
+  "uuid": "88593d68-a737-42e6-a8da-df9d6ca5b2f1",
   "id": "sparkling_pla",
   "name": "Sparkling PLA",
-  "density": 1.24,
   "diameter_tolerance": 0.02,
+  "density": 1.24,
   "min_print_temperature": 190,
   "max_print_temperature": 220,
   "min_bed_temperature": 40,

@@ -1,13 +1,14 @@
 [
   {
+    "uuid": "3ad6cd01-dc30-4bc0-88ab-97ddb7151cfb",
     "filament_weight": 1000,
     "diameter": 1.75,
-    "article_number": "10821034",
+    "container_material": "cardboard",
     "empty_spool_weight": 171,
     "container_width": 62,
     "container_outer_diameter": 200,
     "container_hole_diameter": 50,
-    "container_material": "cardboard",
-    "gtin": "198973776029"
+    "gtin": "198973776029",
+    "article_number": "10821034"
   }
 ]

@@ -1,12 +1,12 @@
 [
   {
+    "uuid": "606c6ee6-81cb-4f3b-ab12-aaf6298928b4",
     "filament_weight": 1000,
     "diameter": 1.75,
-    "article_number": "2589760",
-    "uuid": "606c6ee6-81cb-4f3b-ab12-aaf6298928b4",
     "spool_refill": false,
     "empty_spool_weight": 172,
     "spool_core_diameter": 100,
+    "article_number": "2589760",
     "discontinued": false
   }
 ]

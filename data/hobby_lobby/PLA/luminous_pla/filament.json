@@ -1,8 +1,9 @@
 {
+  "uuid": "bd332eb9-e244-44a5-bbe4-f885fe060e30",
   "id": "luminous_pla",
   "name": "Luminous PLA",
-  "density": 1.24,
   "diameter_tolerance": 0.02,
+  "density": 1.24,
   "min_print_temperature": 190,
   "max_print_temperature": 230,
   "min_bed_temperature": 35,

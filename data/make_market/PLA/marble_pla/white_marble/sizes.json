@@ -1,12 +1,13 @@
 [
   {
+    "uuid": "37561cda-14e8-47b8-8a9d-384c2e6d9aa5",
     "filament_weight": 1000,
     "diameter": 1.75,
-    "article_number": "10821035",
+    "container_material": "cardboard",
     "empty_spool_weight": 171,
     "container_width": 62,
     "container_outer_diameter": 200,
     "container_hole_diameter": 50,
-    "container_material": "cardboard"
+    "article_number": "10821035"
   }
 ]
