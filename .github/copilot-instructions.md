@@ -445,9 +445,15 @@ The repository includes structured templates for community contributions:
 - `feature-request.yml` - Structured form for software changes (editor, CLI, API, docs, CI)
 - `config.yml` - Template chooser config: keeps blank issues enabled, links the cloud editor, API docs and contributor guides
 
-**Pull Request Templates** (`.github/PULL_REQUEST_TEMPLATE/`):
+**Pull Request Templates** (`.github/pull_request_template.md` is the default; the rest are in `.github/PULL_REQUEST_TEMPLATE/`):
 - `data-addition.md` - For data contribution PRs
 - `webui-changes.md` - For WebUI/code changes
+- `used-by-listing.md` - For "Used by" listings
+
+Every PR description needs the template's "Contribution terms" checkbox, or the required
+`Contribution terms` check fails. Agents: see "Pull request descriptions" in
+[`AGENTS.md`](../AGENTS.md). Only tick the box when the human you work for has accepted
+the terms.
 
 ## Using These Instructions
 
