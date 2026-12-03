@@ -4,5 +4,8 @@
   "name": "Silk Watermelon",
   "color_hex": [
     "#f03b2a"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

@@ -4,5 +4,8 @@
   "name": "Silk Brilliant Purple",
   "color_hex": [
     "#814dbc"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

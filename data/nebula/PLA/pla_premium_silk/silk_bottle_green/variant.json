@@ -4,5 +4,8 @@
   "name": "Silk Bottle Green",
   "color_hex": [
     "#00cd84"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

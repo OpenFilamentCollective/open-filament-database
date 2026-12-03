@@ -4,5 +4,8 @@
   "name": "Silk Sharp Blue",
   "color_hex": [
     "#1e73be"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

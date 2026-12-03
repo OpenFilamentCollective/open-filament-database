@@ -4,5 +4,8 @@
   "name": "Silk Blue Crystal",
   "color_hex": [
     "#4ad4ef"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }
