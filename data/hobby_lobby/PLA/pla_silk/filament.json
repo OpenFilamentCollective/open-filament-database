@@ -1,10 +1,12 @@
 {
-  "uuid": "0dd07da3-ce2a-4999-a28a-384f0b467db2",
   "id": "pla_silk",
   "name": "PLA Silk",
+  "uuid": "0dd07da3-ce2a-4999-a28a-384f0b467db2",
   "diameter_tolerance": 0.02,
   "density": 1.24,
   "min_print_temperature": 200,
   "max_print_temperature": 220,
-  "discontinued": false
+  "discontinued": false,
+  "min_bed_temperature": 50,
+  "max_bed_temperature": 60
 }

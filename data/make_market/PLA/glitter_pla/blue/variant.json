@@ -1,0 +1,8 @@
+{
+  "id": "blue",
+  "name": "Blue",
+  "color_hex": "#68B6E7",
+  "traits": {
+    "glitter": true
+  }
+}

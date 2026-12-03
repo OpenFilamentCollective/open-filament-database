@@ -1,0 +1,11 @@
+{
+  "id": "candy_black_silver",
+  "name": "Candy Black Silver",
+  "color_hex": [
+    "#000000",
+    "#D8D8D8"
+  ],
+  "traits": {
+    "silk": true
+  }
+}

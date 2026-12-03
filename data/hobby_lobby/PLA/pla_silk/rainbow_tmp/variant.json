@@ -1,0 +1,13 @@
+{
+  "id": "rainbow_tmp",
+  "name": "Rainbow TMP",
+  "color_hex": [
+    "#F5D547",
+    "#F49AC2",
+    "#77B5E8",
+    "#A17BC9"
+  ],
+  "traits": {
+    "silk": true
+  }
+}

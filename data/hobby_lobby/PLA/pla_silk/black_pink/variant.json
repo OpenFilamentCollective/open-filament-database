@@ -1,0 +1,11 @@
+{
+  "id": "black_pink",
+  "name": "Black & Pink",
+  "color_hex": [
+    "#DB1F79",
+    "#000000"
+  ],
+  "traits": {
+    "silk": true
+  }
+}
