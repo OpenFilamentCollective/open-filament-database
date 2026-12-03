@@ -4,6 +4,7 @@
   "name": "Silver",
   "color_hex": "#BBBCBC",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

@@ -4,6 +4,7 @@
   "name": "Copper",
   "color_hex": "#8A4730",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

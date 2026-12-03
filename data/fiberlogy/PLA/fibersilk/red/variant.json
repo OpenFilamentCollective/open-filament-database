@@ -4,6 +4,7 @@
   "name": "Red",
   "color_hex": "#FF0000",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

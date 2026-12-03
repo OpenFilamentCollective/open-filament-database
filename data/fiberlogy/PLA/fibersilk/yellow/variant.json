@@ -4,6 +4,7 @@
   "name": "Yellow",
   "color_hex": "#FFD700",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

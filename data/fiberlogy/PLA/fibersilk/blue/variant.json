@@ -4,6 +4,7 @@
   "name": "Blue",
   "color_hex": "#0092BC",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }

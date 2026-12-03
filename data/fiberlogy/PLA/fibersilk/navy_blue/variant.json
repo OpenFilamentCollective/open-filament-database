@@ -4,6 +4,7 @@
   "name": "Navy Blue",
   "color_hex": "#10069F",
   "traits": {
+    "silk": true,
     "recyclable": true
   }
 }
