@@ -3,5 +3,8 @@
   "id": "brass",
   "name": "Brass",
   "color_hex": "#89713c",
-  "transmission_distance": 0.8
+  "transmission_distance": 0.8,
+  "traits": {
+    "silk": true
+  }
 }

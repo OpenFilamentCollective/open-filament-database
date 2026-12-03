@@ -3,5 +3,8 @@
   "id": "rose",
   "name": "Rose",
   "color_hex": "#C5000A",
-  "transmission_distance": 2.5
+  "transmission_distance": 2.5,
+  "traits": {
+    "silk": true
+  }
 }

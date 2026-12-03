@@ -3,5 +3,8 @@
   "id": "magenta",
   "name": "Magenta",
   "color_hex": "#990050",
-  "transmission_distance": 2.1
+  "transmission_distance": 2.1,
+  "traits": {
+    "silk": true
+  }
 }

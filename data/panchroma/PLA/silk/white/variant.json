@@ -3,5 +3,8 @@
   "id": "white",
   "name": "White",
   "color_hex": "#D9D8D7",
-  "transmission_distance": 4.2
+  "transmission_distance": 4.2,
+  "traits": {
+    "silk": true
+  }
 }

@@ -3,5 +3,8 @@
   "id": "dark_blue",
   "name": "Dark Blue",
   "color_hex": "#1633ee",
-  "transmission_distance": 0.6
+  "transmission_distance": 0.6,
+  "traits": {
+    "silk": true
+  }
 }
