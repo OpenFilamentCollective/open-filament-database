@@ -4,5 +4,8 @@
   "name": "Royal Blossom",
   "color_hex": [
     "#38571a"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

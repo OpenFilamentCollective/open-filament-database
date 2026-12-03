@@ -4,5 +4,8 @@
   "name": "Silver",
   "color_hex": [
     "#919191"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

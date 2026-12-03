@@ -8,6 +8,7 @@
     "#942192"
   ],
   "traits": {
+    "silk": true,
     "coextruded": true
   }
 }

@@ -4,5 +4,8 @@
   "name": "Transparent",
   "color_hex": [
     "#ffffff"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }
