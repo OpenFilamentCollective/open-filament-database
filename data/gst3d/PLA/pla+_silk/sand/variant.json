@@ -2,5 +2,8 @@
   "uuid": "760056a0-ed21-49d0-b479-5a6759278399",
   "id": "sand",
   "name": "Sand",
-  "color_hex": "#c1a480"
+  "color_hex": "#c1a480",
+  "traits": {
+    "silk": true
+  }
 }
