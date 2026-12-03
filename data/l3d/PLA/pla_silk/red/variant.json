@@ -2,5 +2,8 @@
   "uuid": "c60fb842-659c-4bb6-aec5-66ed80cbdf6e",
   "id": "red",
   "name": "Red",
-  "color_hex": "#ff0000"
+  "color_hex": "#ff0000",
+  "traits": {
+    "silk": true
+  }
 }
