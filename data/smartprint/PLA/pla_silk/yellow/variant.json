@@ -4,5 +4,8 @@
   "name": "Yellow",
   "color_hex": [
     "#FFEF00"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

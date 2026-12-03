@@ -4,5 +4,8 @@
   "name": "Glamour",
   "color_hex": [
     "#E8D8A8"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }

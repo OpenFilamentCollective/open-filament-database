@@ -5,5 +5,8 @@
   "color_hex": [
     "#be38f3",
     "#ff6251"
-  ]
+  ],
+  "traits": {
+    "silk": true
+  }
 }
