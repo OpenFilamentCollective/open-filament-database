@@ -110,4 +110,11 @@ def run_enrich(args: argparse.Namespace) -> int:
         args.pr_body.write_text(body, encoding="utf-8")
     else:
         print(body)
-    return 1 if (report.get("model") or {}).get("error") else 0
+    error = (report.get("model") or {}).get("error")
+    if error:
+        print(
+            f"::error title=Enrichment::Model pass failed for {args.brand}: {error}",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
