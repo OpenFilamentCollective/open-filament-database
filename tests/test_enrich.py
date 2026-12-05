@@ -422,3 +422,26 @@ def test_pr_body_asks_for_the_representatives_sign_off(tmp_path):
         "gaps": [vars(g) for g in gaps],
     }
     assert "needs a sign-off from @acme-rep" in pr_body(report)
+
+
+def test_a_failed_model_pass_is_reported_in_the_log(monkeypatch, tmp_path, capsys):
+    from ofd.commands import enrich as command
+
+    monkeypatch.setattr(
+        command, "enrich_brand", lambda *a, **k: {**_report(), "model": {"error": "HTTP 529"}}
+    )
+    monkeypatch.setattr(command, "pr_body", lambda report: "body")
+    args = SimpleNamespace(
+        brand="acme",
+        limit=1,
+        model="m",
+        budget=1.0,
+        dry_run=True,
+        no_sustainability=True,
+        report=None,
+        pr_body=tmp_path / "body.md",
+    )
+    assert command.run_enrich(args) == 1
+    assert "::error title=Enrichment::Model pass failed for acme: HTTP 529" in (
+        capsys.readouterr().err
+    )

@@ -258,7 +258,7 @@ jobs:
           python -m ofd review run --pr "$PR" --ai "$AI" "${flags[@]}" --output "$RUNNER_TEMP/review.json"
 
       # Exits 1 when the sustainability gate fails, so this job shows red too.
-      - name: Post
+      - name: Post (fails when the Sustainability sources gate fails)
         if: steps.pr.outputs.proceed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}

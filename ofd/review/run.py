@@ -66,6 +66,38 @@ def log(message: str) -> None:
     print(message, file=sys.stderr)
 
 
+def _annotation(text: str) -> str:
+    """``text`` escaped for a GitHub ``::error::`` workflow command."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+GATE_LOG_FAILURES = 10
+
+
+def _gate_exit(number: int, gate: dict) -> int:
+    """The exit code for ``gate``; a failing one says why in the log first.
+
+    The step fails on purpose so that a failing gate blocks auto-merge, but on its own
+    a bare exit code reads like a crash.
+    """
+    if gate["state"] == "success":
+        return 0
+    log(
+        f"::error title={STATUS_CONTEXT}::"
+        + _annotation(f"#{number}: gate {gate['state']}: {gate['description']}")
+    )
+    failures = gate.get("failures") or []
+    for failure in failures[:GATE_LOG_FAILURES]:
+        log(f"  - {failure}")
+    if len(failures) > GATE_LOG_FAILURES:
+        log(f"  - and {len(failures) - GATE_LOG_FAILURES} more")
+    log(
+        "This step fails on purpose so that a failing gate blocks auto-merge; the details "
+        "are in the PR comment and the job summary."
+    )
+    return 1
+
+
 def fetch_pr(repo_dir: Path, repo: str, pr: dict) -> tuple[str, str, str]:
     """Fetch the PR head and its base branch; returns (merge base, head, history ref).
 
@@ -627,7 +659,7 @@ def post(repo: str, result: dict, drop_override: bool = False) -> int:
         log(
             f"#{number}: head moved to {current['head']['sha'][:7]} during the review; not commenting"
         )
-        return 1 if sus["gate"]["state"] != "success" else 0
+        return _gate_exit(number, sus["gate"])
 
     try:
         result["automerge"] = automerge_status(repo, result, current)
@@ -654,4 +686,4 @@ def post(repo: str, result: dict, drop_override: bool = False) -> int:
         except github.GitHubError as exc:
             # A line GitHub won't accept rejects the whole review; the summary still stands.
             log(f"#{number}: inline review rejected: {exc}")
-    return 1 if sus["gate"]["state"] != "success" else 0
+    return _gate_exit(number, sus["gate"])

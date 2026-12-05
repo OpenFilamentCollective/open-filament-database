@@ -142,7 +142,7 @@ def run_post(args: argparse.Namespace) -> int:
     try:
         return post(args.repo, result, args.drop_override)
     except github.GitHubError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(f"::error title=AI review::Posting the review failed: {exc}", file=sys.stderr)
         return 1
 
 

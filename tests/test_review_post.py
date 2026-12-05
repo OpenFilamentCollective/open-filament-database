@@ -111,3 +111,59 @@ def test_no_job_summary_outside_actions(monkeypatch):
     monkeypatch.setattr(run, "github", fake)
     assert run.post("o/r", _result()) == 0
     assert len(fake.comments) == 1
+
+
+def _failing_result():
+    result = _result()
+    # A change to the sustainability rules always fails the gate.
+    result["sustainability"]["rule_paths"] = ["docs/sustainability.md"]
+    return result
+
+
+def test_a_failing_gate_says_why_before_failing_the_step(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(run, "github", FakeGitHub())
+
+    assert run.post("o/r", _failing_result()) == 1
+    err = capsys.readouterr().err
+    assert "::error title=Sustainability sources::#1: gate failure:" in err
+    assert "fails on purpose" in err
+
+
+def test_a_passing_gate_logs_no_error(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(run, "github", FakeGitHub())
+
+    assert run.post("o/r", _result()) == 0
+    assert "::error" not in capsys.readouterr().err
+
+
+def test_a_failing_gate_says_why_when_the_head_moved(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    fake = FakeGitHub()
+    # The head moves after the up-front head_moved() check, before the comment.
+    fake.pull_request = lambda repo, number: {"head": {"sha": "b" * 40}, "labels": []}
+    monkeypatch.setattr(run, "github", fake)
+    monkeypatch.setattr(run, "head_moved", lambda *a: False)
+
+    assert run.post("o/r", _failing_result()) == 1
+    err = capsys.readouterr().err
+    assert "during the review; not commenting" in err
+    assert "::error title=Sustainability sources::" in err
+
+
+def test_the_log_lists_the_first_failures_and_counts_the_rest(capsys):
+    gate = {
+        "state": "failure",
+        "description": "12 problems; see Details",
+        "failures": [f"problem {i}" for i in range(12)],
+    }
+    assert run._gate_exit(7, gate) == 1
+    err = capsys.readouterr().err
+    assert "  - problem 9" in err
+    assert "problem 10" not in err
+    assert "  - and 2 more" in err
+
+
+def test_annotations_escape_newlines_and_percent_signs():
+    assert run._annotation("50%\nnext") == "50%25%0Anext"
