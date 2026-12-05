@@ -49,13 +49,13 @@ While a PR passes the check, it also carries the green `auto-merge` label, so th
 | **changes** any other value, such as a name, colour, trait or link | Merges unless the AI review raises a 🔴 error on it, like new data. |
 | **deletes**, renames or removes anything, changes an `id`, `uuid` or `slicer_ids`, or sets `moved_from` (even in a new file) | Always needs a maintainer. |
 
-It never auto-merges claimed brands (their representative signs off), sustainability data or mechanical data. The author must also have accepted the [contribution terms](../CONTRIBUTING.md#contribution-terms). The full checklist (E1–E23) is in [`ofd/automerge/eligibility.py`](../ofd/automerge/eligibility.py) and on each PR's Auto-merge check.
+It never auto-merges claimed brands (their representative signs off) or sustainability data. Mechanical data follows the table above, like any other value. The author must also have accepted the [contribution terms](../CONTRIBUTING.md#contribution-terms). The full checklist (E1–E23) is in [`ofd/automerge/eligibility.py`](../ofd/automerge/eligibility.py) and on each PR's Auto-merge check.
 
 ## Sustainability data
 
 Sustainability figures feed CO2 calculations, so the `Sustainability sources` status fails closed. Every figure must be on its source, verbatim, and confirmed by the AI review. See [the manual](manual.md#-sustainability-data). When the status fails, its Details link lists the problems.
 
-Mechanical values (`mechanical` on filaments) go through the same status: each one must be on its data sheet, verbatim, and confirmed by the AI review. See [the manual](manual.md#-mechanical-data).
+Mechanical values (`mechanical` on filaments) get the same checks: each one should be on its data sheet, verbatim, and confirmed by the AI review. They feed no CO2 figure, so they don't hold a PR back the way sustainability data does: a problem with one is a note in the review comment and on the status, never a failure. Auto-merge still waits for a maintainer while a mechanical value doesn't match its data sheet (E22). See [the manual](manual.md#-mechanical-data).
 
 A maintainer who has checked a figure by hand can add the `sustainability-verified` label. A later push that touches sustainability data removes the label again.
 

@@ -99,7 +99,7 @@
       }
     },
     "sustainability": {
-      "description": "null when the PR touches no sustainability data; otherwise a verdict for every listed entry.",
+      "description": "null when the context has neither a Sustainability data nor a Mechanical data section; otherwise a verdict for every listed entry. `verdict` and `summary` cover sustainability data only.",
       "type": [
         "object",
         "null"

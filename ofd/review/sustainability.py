@@ -23,8 +23,9 @@ Only a maintainer's ``sustainability-verified`` label overrides it, and the revi
 workflow drops that label again on every push that touches sustainability data.
 
 Mechanical values (``mechanical`` on filaments) are sourced the same way, from the
-brand's data sheet, so the gate checks them too: the quote must be on the sheet and
-hold the value and its ``±`` as written.
+brand's data sheet, and checked the same way: the quote must be on the sheet and hold
+the value and its ``±`` as written. They feed no CO2 figure, so a problem with one is a
+note on the status, never a failure, and doesn't hold back auto-merge.
 """
 
 import json
@@ -96,6 +97,10 @@ class Entry:
     def key(self) -> tuple[str, str]:
         return self.path, self.pointer
 
+    @property
+    def mechanical(self) -> bool:
+        return self.section == "mechanical"
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -166,6 +171,7 @@ class Touch:
 
     @property
     def any(self) -> bool:
+        """The gate has something to judge: sustainability data or the rules changed."""
         return bool(self.data or self.rule_paths)
 
     @property
@@ -173,9 +179,19 @@ class Touch:
         """Sustainability data or its source log changed: the model pass must check it.
 
         A change to the rules alone has nothing to check against a source: it needs a
-        maintainer's eyes, not a model pass (#833).
+        maintainer's eyes, not a model pass (#833). Mechanical values don't count: they
+        are checked too, but never gate the PR (see ``mechanical``).
         """
-        return bool(self.entries or self.removed or self.traits or self.log_changed)
+        return bool(
+            any(not e.mechanical for e in self.entries + self.removed)
+            or self.traits
+            or self.log_changed
+        )
+
+    @property
+    def mechanical(self) -> bool:
+        """Mechanical values were added, changed or removed: checked, but only as notes."""
+        return any(e.mechanical for e in self.entries + self.removed)
 
 
 def find_touches(changes: list[ChangedFile], all_paths: list[str]) -> Touch:
@@ -454,11 +470,20 @@ def verify_all(touch: Touch, head: TreeReader, fetcher: Fetcher | None = None) -
 # --- the gate -----------------------------------------------------------------
 
 
-def model_problems(touch: Touch, model: dict | None) -> list[str]:
-    """Why the AI pass doesn't count as having checked every touched entry."""
-    if not touch.data:
+def model_problems(touch: Touch, model: dict | None, mechanical: bool = False) -> list[str]:
+    """Why the AI pass doesn't count as having checked every touched entry.
+
+    Sustainability entries by default; with ``mechanical``, the mechanical ones, whose
+    problems are notes rather than failures.
+    """
+    entries = [e for e in touch.entries if e.mechanical == mechanical]
+    # A removed mechanical value has nothing to confirm; removals go to a maintainer
+    # through auto-merge's own rules (E7, E9).
+    if not (entries if mechanical else touch.data):
         return []
     if not model:
+        if mechanical:
+            return ["the AI review did not run, so no mechanical value was confirmed"]
         return ["the AI review did not run; sustainability changes always need one"]
     if model.get("error"):
         return [f"the AI review failed: {model['error']}"]
@@ -469,7 +494,7 @@ def model_problems(touch: Touch, model: dict | None) -> list[str]:
         if isinstance(c, dict)
     }
     problems: list[str] = []
-    for entry in touch.entries:
+    for entry in entries:
         result = checked.get(entry.key)
         if result is None:
             problems.append(f"the AI review did not confirm `{entry.path}` `{entry.pointer}`")
@@ -477,39 +502,79 @@ def model_problems(touch: Touch, model: dict | None) -> list[str]:
             problems.append(
                 f"AI: `{entry.path}` `{entry.pointer}`: {result.get('note') or result.get('verdict')}"
             )
-    if verdict.get("verdict") not in (None, "ok") and not problems:
+    if (
+        not mechanical
+        and verdict.get("verdict") not in (None, "ok")
+        and not problems
+        and not _verdict_is_about_mechanical(touch, checked)
+    ):
         problems.append(f"AI: {verdict.get('summary') or verdict.get('verdict')}")
     for finding in model.get("findings") or []:
         pointer = finding.get("pointer") or ""
-        if finding.get("severity") == "error" and is_sourced_pointer(pointer):
+        if (
+            finding.get("severity") == "error"
+            and is_sourced_pointer(pointer)
+            and _is_mechanical_pointer(pointer) == mechanical
+        ):
             problems.append(f"AI: `{finding.get('path')}` `{pointer}`: {finding.get('message')}")
     return problems
 
 
+def _verdict_is_about_mechanical(touch: Touch, checked: dict) -> bool:
+    """A failing overall verdict that only the mechanical entries can explain.
+
+    Every sustainability entry was confirmed one by one, and a mechanical entry wasn't.
+    Removals, traits and the source log have no verdict of their own, so with any of
+    those the overall verdict still counts.
+    """
+    if touch.traits or touch.log_changed or any(not e.mechanical for e in touch.removed):
+        return False
+    gated = [e for e in touch.entries if not e.mechanical]
+    mechanical = [e for e in touch.entries if e.mechanical]
+    return all((checked.get(e.key) or {}).get("verdict") == "ok" for e in gated) and any(
+        (checked.get(e.key) or {}).get("verdict") != "ok" for e in mechanical
+    )
+
+
+def _is_mechanical_pointer(pointer: str) -> bool:
+    return pointer == "/mechanical" or pointer.startswith("/mechanical/")
+
+
 def gate(touch: Touch, model: dict | None, override: str | None = None) -> dict:
-    """``{state, description, failures}`` for the commit status."""
+    """``{state, description, failures, notes}`` for the commit status.
+
+    ``notes`` are problems with mechanical values: shown, never failing the status.
+    """
     failures: list[str] = []
+    notes: list[str] = []
     for entry in touch.entries:
-        failures += [f"`{entry.path}` `{entry.pointer}`: {e}" for e in entry.errors]
-    failures += [
-        f"`{e.path}` `{e.pointer}`: "
-        f"{'mechanical' if e.section == 'mechanical' else 'sustainability'} data removed; "
-        "a maintainer must confirm"
-        for e in touch.removed
-    ]
+        problems = [f"`{entry.path}` `{entry.pointer}`: {e}" for e in entry.errors]
+        (notes if entry.mechanical else failures).extend(problems)
+    for e in touch.removed:
+        if not e.mechanical:
+            failures.append(
+                f"`{e.path}` `{e.pointer}`: sustainability data removed; a maintainer must confirm"
+            )
     failures += [
         f"`{p}` changes the sustainability rules; a maintainer must review it"
         for p in touch.rule_paths
     ]
     failures += model_problems(touch, model)
+    notes += model_problems(touch, model, mechanical=True)
 
     if not touch.any:
-        return {"state": "success", "description": "No sustainability data changed", "failures": []}
+        return {
+            "state": "success",
+            "description": _with_notes("No sustainability data changed", notes),
+            "failures": [],
+            "notes": notes,
+        }
     if failures and override:
         return {
             "state": "success",
             "description": f"{len(failures)} problem(s) overridden by {override}",
             "failures": failures,
+            "notes": notes,
             "override": override,
         }
     if failures:
@@ -518,34 +583,76 @@ def gate(touch: Touch, model: dict | None, override: str | None = None) -> dict:
             "state": "failure",
             "description": f"{len(failures)} {noun}; see Details",
             "failures": failures,
+            "notes": notes,
         }
+    count = sum(not e.mechanical for e in touch.entries)
     return {
         "state": "success",
-        "description": f"{len(touch.entries)} sustainability entr{'y' if len(touch.entries) == 1 else 'ies'} verified against their sources",
+        "description": _with_notes(
+            f"{count} sustainability entr{'y' if count == 1 else 'ies'} verified against their sources",
+            notes,
+        ),
         "failures": [],
+        "notes": notes,
     }
+
+
+def _with_notes(description: str, notes: list[str]) -> str:
+    if not notes:
+        return description
+    return (
+        f"{description}; {len(notes)} mechanical note{'s' if len(notes) != 1 else ''}, see Details"
+    )
 
 
 def context_section(touch: Touch) -> str:
     """The prompt section that makes the model check every touched entry."""
-    if not touch.any:
+    if not (touch.any or touch.mechanical):
         return ""
-    lines = [
-        "## Sustainability data (mandatory check)",
-        "",
-        "This PR touches sustainability data. Follow the sustainability rules in your "
-        "instructions and return a verdict for EVERY entry below in `sustainability.checked`, "
-        "using exactly the path and pointer shown. Fetch each source_url yourself.",
-        "",
-    ]
-    if any(e.section == "mechanical" for e in touch.entries + touch.removed):
+    gated = [e for e in touch.entries if not e.mechanical]
+    mechanical = [e for e in touch.entries if e.mechanical]
+    lines: list[str] = []
+    if touch.any:
         lines += [
-            "Entries under `/mechanical/` are values from the brand's data sheet. The same "
-            "rules apply: the quote is on the sheet, and the value, its `±` and unit are as "
-            "printed there, for the print direction and conditions the entry names.",
+            "## Sustainability data (mandatory check)",
+            "",
+            "This PR touches sustainability data. Follow the sustainability rules in your "
+            "instructions and return a verdict for EVERY entry below in `sustainability.checked`, "
+            "using exactly the path and pointer shown. Fetch each source_url yourself.",
             "",
         ]
-    for entry in touch.entries:
+        lines += _entry_lines(gated)
+        for entry in touch.removed:
+            if not entry.mechanical:
+                lines.append(f"- REMOVED: `{entry.path}` `{entry.pointer}`")
+        for trait in touch.traits:
+            lines.append(f"- Trait change: {trait}")
+        for path in touch.rule_paths:
+            lines.append(f"- Rule file changed: `{path}`")
+        if touch.log_changed:
+            lines.append(
+                "- `docs/sustainability-sources.md` changed: check the rows match the data"
+            )
+        lines.append("")
+    if mechanical:
+        lines += [
+            "## Mechanical data (check every entry)",
+            "",
+            "These are values from the brand's data sheet. Fetch each source_url and return "
+            "a verdict for EVERY entry below in `sustainability.checked`, using exactly the "
+            "path and pointer shown: the quote is on the sheet, and the value, its `±` and "
+            "unit are as printed there, for the print direction and conditions the entry "
+            "names. They are not sustainability data: leave them out of "
+            "`sustainability.verdict` and `sustainability.summary`.",
+            "",
+        ]
+        lines += _entry_lines(mechanical)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _entry_lines(entries: list[Entry]) -> list[str]:
+    lines: list[str] = []
+    for entry in entries:
         lines.append(f"### `{entry.path}` `{entry.pointer}` ({entry.status})")
         lines.append(f"```json\n{json.dumps(entry.data, indent=2, ensure_ascii=False)}\n```")
         if entry.errors:
@@ -553,12 +660,4 @@ def context_section(touch: Touch) -> str:
         if entry.warnings:
             lines.append("Automatic check warnings: " + "; ".join(entry.warnings))
         lines.append("")
-    for entry in touch.removed:
-        lines.append(f"- REMOVED: `{entry.path}` `{entry.pointer}`")
-    for trait in touch.traits:
-        lines.append(f"- Trait change: {trait}")
-    for path in touch.rule_paths:
-        lines.append(f"- Rule file changed: `{path}`")
-    if touch.log_changed:
-        lines.append("- `docs/sustainability-sources.md` changed: check the rows match the data")
-    return "\n".join(lines) + "\n"
+    return lines

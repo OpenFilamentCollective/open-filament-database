@@ -256,11 +256,14 @@ def job_summary(result: dict) -> str:
         for entry in sus.get("entries") or []
         for w in entry.get("warnings") or []
     ]
-    if gate.get("failures") or warnings:
+    notes = gate.get("notes") or []
+    if gate.get("failures") or warnings or notes:
         lines.append(
             f"**Sustainability sources:** {gate.get('state')}, {quiet(gate.get('description'))}"
         )
         lines += [f"- {quiet(f)}" for f in gate.get("failures") or []]
+        # Mechanical values: shown for the author to fix, never failing the status.
+        lines += [f"- 🟡 {quiet(n)}" for n in notes]
         lines += warnings
         lines.append("")
 
@@ -284,17 +287,20 @@ def job_summary(result: dict) -> str:
 
 
 def sustainability_section(result: dict) -> list[str]:
-    """One line, and only while the gate fails: its problems are listed in the run."""
+    """One line while the gate fails (its problems are listed in the run), and one per
+    problem with a mechanical value, which never fails the gate but is the author's to fix."""
     sus = result.get("sustainability") or {}
     gate = sus.get("gate") or {}
-    if not sus.get("touched") or gate.get("state") in (None, "success"):
-        return []
-    count = len(gate.get("failures") or []) or 1
-    return [
-        f"- 🌱 The sustainability data has {count} problem{'s' if count != 1 else ''}: see "
-        f"Details on the `Sustainability sources` check "
-        f"([rules]({doc_link(result, 'sustainability-data')}))."
-    ]
+    lines = []
+    if sus.get("touched") and gate.get("state") not in (None, "success"):
+        count = len(gate.get("failures") or []) or 1
+        lines.append(
+            f"- 🌱 The sustainability data has {count} problem{'s' if count != 1 else ''}: see "
+            f"Details on the `Sustainability sources` check "
+            f"([rules]({doc_link(result, 'sustainability-data')}))."
+        )
+    lines += [f"- 🟡 Mechanical data: {quiet(note)}" for note in gate.get("notes") or []]
+    return lines
 
 
 def claims_section(result: dict) -> list[str]:

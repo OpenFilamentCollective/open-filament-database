@@ -306,3 +306,22 @@ def test_unknown_mergeability_is_decided_by_git_and_blocks_the_merge():
         assert "E18" in [i.id for i in evaluate(snapshot).failures]
     snapshot.pr["mergeable"] = False
     assert not evaluate(snapshot).eligible
+
+
+def test_mechanical_data_is_merged_unless_its_sheet_disagrees():
+    snapshot = green()
+    leaf = Leaf(FIL, "/mechanical/0", "add", None, {"value": 2350}, "filament", "M")
+    snapshot.leaves.append(leaf)
+    snapshot.proofs[leaf.key] = {"ok": True, "reason": "", "proof": {}}
+    # Mechanical values alone don't count as sustainability data (E15)...
+    snapshot.review["sustainability"] = {
+        "touched": False,
+        "gate": {"state": "success", "notes": []},
+    }
+    assert evaluate(snapshot, at_merge=True).eligible
+    # ...but one its data sheet doesn't bear out is held like a 🔴 finding.
+    note = "`x/filament.json` `/mechanical/0`: 2530 is not in source_quote"
+    snapshot.review["sustainability"]["gate"]["notes"] = [note]
+    failures = {i.id: i.detail for i in evaluate(snapshot, at_merge=True).failures}
+    assert list(failures) == ["E22"] and "2530 is not in source_quote" in failures["E22"]
+    assert "E22" in [i.id for i in review_items(snapshot) if not i.ok]

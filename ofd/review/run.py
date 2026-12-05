@@ -148,7 +148,7 @@ def review(
     leaves = [leaf for change in changes for leaf in diff_leaves(change)]
     log(
         f"#{number}: {len(changes)} files, {len(findings)} findings, {len(flipflops)} flip-flops, "
-        f"{len(touch.entries)} sustainability entries"
+        f"{len(touch.entries)} sourced entries"
     )
 
     result: dict = {
@@ -181,12 +181,16 @@ def review(
         "superseded": False,
         "sources": [],
     }
-    # touch.data without changes: only the sustainability source log changed.
-    use_model = (ai == "always" or (ai == "auto" and touch.data)) and bool(changes or touch.data)
+    # touch.data without changes: only the sustainability source log changed. Mechanical
+    # values get the model pass too; its problems with them are notes, not failures.
+    checks_sources = touch.data or touch.mechanical
+    use_model = (ai == "always" or (ai == "auto" and checks_sources)) and bool(
+        changes or touch.data
+    )
     remaining = PR_BUDGET_USD - result["spent_usd"]
     if (
         carry_from
-        and not touch.data
+        and not checks_sources
         and _carry(result, carry_from, changes, leaves, fetcher, base_tree, repo_dir)
     ):
         pass
@@ -576,9 +580,14 @@ def _maintainers_rule_change(repo: str, result: dict) -> str | None:
     so a later push by anyone else to the branch fails the gate again.
     """
     sus = result["sustainability"]
-    if not sus.get("rule_paths") or any(
-        sus.get(k) for k in ("entries", "removed", "traits", "log_changed")
-    ):
+    # Mechanical values never gate the PR, so they don't stand in the way either.
+    data = [
+        e
+        for k in ("entries", "removed")
+        for e in sus.get(k) or []
+        if e.get("section") != "mechanical"
+    ]
+    if not sus.get("rule_paths") or data or sus.get("traits") or sus.get("log_changed"):
         return None
     try:
         commits = github.api_list(f"repos/{repo}/pulls/{result['pr']}/commits?per_page=100")

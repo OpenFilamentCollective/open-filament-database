@@ -321,17 +321,21 @@ def content_items(
     check(
         "E15",
         not touched and gate_green,
-        "no sustainability or mechanical data, gate green"
-        if not touched
-        else "touches sustainability or mechanical data",
+        "no sustainability data, gate green" if not touched else "touches sustainability data",
     )
     ai_errors = [f for f in model.get("findings") or [] if f.get("severity") == "error"]
-    blocked = (NEW in kinds or JUDGED in kinds) and ai_errors
+    # A mechanical value never gates the PR on its own, but one its data sheet doesn't
+    # bear out (a gate note, from the script or the model) is held like a 🔴 finding.
+    mechanical = ((review.get("sustainability") or {}).get("gate") or {}).get("notes") or []
+    if mechanical:
+        detail = f"{len(mechanical)} mechanical value problem(s), e.g. {mechanical[0]}"
+    elif (NEW in kinds or JUDGED in kinds) and ai_errors:
+        detail = f"{len(ai_errors)} 🔴 AI finding(s), e.g. `{ai_errors[0].get('path', '')}`"
+    else:
+        detail = ""
     check(
         "E22",
-        not blocked,
-        "no 🔴 AI finding on new or AI-judged data"
-        if not blocked
-        else f"{len(ai_errors)} 🔴 AI finding(s), e.g. `{ai_errors[0].get('path', '')}`",
+        not detail,
+        detail or "no 🔴 AI finding or mechanical problem on new or AI-judged data",
     )
     return items

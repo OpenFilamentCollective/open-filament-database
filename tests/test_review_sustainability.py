@@ -15,6 +15,7 @@ from ofd.review.sustainability import (
     brand_site_name,
     brand_site_names,
     check_quote,
+    context_section,
     find_touches,
     gate,
     verify_all,
@@ -404,20 +405,99 @@ def mech_touches(repo, before, after):
     return touch
 
 
-def test_mechanical_entries_go_through_the_gate(repo):
+def test_mechanical_entries_are_checked_but_never_gate(repo):
     touch = mech_touches(repo, {}, {"mechanical": [mech()]})
     assert [(e.pointer, e.section) for e in touch.entries] == [("/mechanical/0", "mechanical")]
     assert touch.entries[0].errors == []
-    # Like sustainability data, a mechanical value never passes without the model's check.
-    assert gate(touch, None)["state"] == "failure"
-    assert gate(touch, ok_model(touch))["state"] == "success"
+    # Checked against the sheet and by the model, but not sustainability data: the
+    # status stays green and auto-merge isn't held back (E15).
+    assert touch.mechanical and not touch.data and not touch.any
+    unchecked = gate(touch, None)
+    assert unchecked["state"] == "success" and unchecked["failures"] == []
+    assert unchecked["notes"] == ["the AI review did not run, so no mechanical value was confirmed"]
+    assert "1 mechanical note" in unchecked["description"]
+    checked = gate(touch, ok_model(touch))
+    assert checked["state"] == "success" and checked["notes"] == []
+    assert context_section(touch)  # the model still gets every mechanical entry
 
 
-def test_mechanical_value_not_on_the_sheet_fails(repo):
+def test_mechanical_value_not_on_the_sheet_is_a_note(repo):
     wrong = mech(value=2530, source_quote="Tensile modulus (X-Y) ISO 527 2,530 ± 120 MPa")
     touch = mech_touches(repo, {}, {"mechanical": [wrong]})
     assert any("not found" in e for e in touch.entries[0].errors)
-    assert gate(touch, ok_model(touch))["state"] == "failure"
+    result = gate(touch, ok_model(touch))
+    assert result["state"] == "success" and result["failures"] == []
+    assert any("not found" in n for n in result["notes"])
+
+
+def test_mechanical_problems_never_fail_alongside_sustainability_data(repo):
+    wrong = mech(value=2530, source_quote="Tensile modulus (X-Y) ISO 527 2,530 ± 120 MPa")
+    touch = mech_touches(repo, {}, {"mechanical": [wrong]})
+    touch.entries.append(
+        Entry(
+            f"{PLA}/basic/filament.json",
+            "/sustainability/x",
+            "recycled_content",
+            {},
+            errors=["source_quote is missing"],
+        )
+    )
+    result = gate(touch, ok_model(touch))
+    # Only the sustainability entry's own problems count.
+    assert result["state"] == "failure"
+    assert not any("/mechanical/" in f for f in result["failures"])
+    assert any("/mechanical/" in n for n in result["notes"])
+
+
+def test_a_failing_overall_verdict_caused_by_mechanical_data_is_a_note(repo):
+    wrong = mech(value=2530, source_quote="Tensile modulus (X-Y) ISO 527 2,530 ± 120 MPa")
+    touch = mech_touches(repo, {}, {"mechanical": [wrong]})
+    touch.entries.append(
+        Entry(f"{PLA}/basic/filament.json", "/sustainability/x", "recycled_content", {})
+    )
+    model = ok_model(touch)
+    model["sustainability"]["verdict"] = "problems"
+    model["sustainability"]["summary"] = "the tensile modulus is not on the sheet"
+    for c in model["sustainability"]["checked"]:
+        if c["pointer"].startswith("/mechanical/"):
+            c["verdict"] = "problem"
+    result = gate(touch, model)
+    assert result["state"] == "success", result["failures"]
+    assert any("/mechanical/0" in n for n in result["notes"])
+    # A trait change has no verdict of its own: then the overall verdict still counts.
+    touch.traits.append("`x/variant.json`: `recycled` None → True")
+    assert gate(touch, model)["state"] == "failure"
+
+
+def test_removing_mechanical_values_without_a_model_pass_leaves_no_note(repo):
+    touch = mech_touches(repo, {"mechanical": [mech()]}, {})
+    assert gate(touch, None)["notes"] == []
+
+
+def test_mechanical_entries_get_their_own_prompt_section(repo):
+    touch = mech_touches(repo, {}, {"mechanical": [mech()]})
+    section = context_section(touch)
+    assert "## Mechanical data" in section and "/mechanical/0" in section
+    assert "## Sustainability data" not in section
+    touch.entries.append(
+        Entry(f"{PLA}/basic/filament.json", "/sustainability/x", "recycled_content", {})
+    )
+    section = context_section(touch)
+    sus, mechanical = section.split("## Mechanical data")
+    assert "/sustainability/x" in sus and "/mechanical/0" not in sus
+    assert "/mechanical/0" in mechanical
+
+
+def test_mechanical_notes_show_in_the_pr_comment():
+    from ofd.review.render import sustainability_section
+
+    result = {
+        "sustainability": {
+            "touched": False,
+            "gate": {"state": "success", "failures": [], "notes": ["`f` `/mechanical/0`: wrong"]},
+        }
+    }
+    assert sustainability_section(result) == ["- 🟡 Mechanical data: `f` `/mechanical/0`: wrong"]
 
 
 def test_mechanical_thousands_only_group_in_their_units(repo):
@@ -438,11 +518,12 @@ def test_mechanical_thousands_only_group_in_their_units(repo):
     assert any("2350 is not in source_quote" in e for e in touch.entries[0].errors)
 
 
-def test_removed_mechanical_value_needs_a_maintainer(repo):
+def test_removed_mechanical_value_leaves_the_gate_green(repo):
+    # Removals are judged like any other data: auto-merge's E7/E9 send them to a maintainer.
     touch = mech_touches(repo, {"mechanical": [mech()]}, {})
     assert [e.pointer for e in touch.removed] == ["/mechanical/0"]
-    failures = gate(touch, ok_model(touch))["failures"]
-    assert any("mechanical data removed" in f for f in failures)
+    result = gate(touch, ok_model(touch))
+    assert result["state"] == "success" and result["failures"] == []
 
 
 def test_mechanical_schema_is_a_rule_file():
@@ -473,7 +554,7 @@ def test_reviewer_never_suggests_mechanical_values(repo):
     assert outcome.rejected[0][1] == "mechanical data is never suggested"
 
 
-def test_mechanical_findings_are_never_dropped_and_count_for_the_gate():
+def test_mechanical_findings_are_never_dropped_and_are_notes():
     from ofd.review.sustainability import is_sourced_pointer, model_problems
     from ofd.review.triage import drop_reason
 
@@ -490,7 +571,9 @@ def test_mechanical_findings_are_never_dropped_and_count_for_the_gate():
     touch.entries.append(Entry(finding["path"], "/mechanical/0", "mechanical", mech()))
     model = ok_model(touch)
     model["findings"] = [finding]
-    assert any("/mechanical/0/value" in p for p in model_problems(touch, model))
+    assert model_problems(touch, model) == []
+    assert any("/mechanical/0/value" in p for p in model_problems(touch, model, mechanical=True))
+    assert any("/mechanical/0/value" in n for n in gate(touch, model)["notes"])
 
 
 # --- a new push always wins ------------------------------------------------------
@@ -749,6 +832,9 @@ def test_a_rule_change_written_only_by_maintainers_passes_the_gate(monkeypatch):
     assert run.resolve_override("o/r", data, False) is None
     assert run.resolve_override("o/r", _rule_only_result(log_changed=True), False) is None
     # A commit by anyone else, or by an account GitHub can't name, fails it again.
+    # Mechanical values never gate the PR, so they don't stop the override either.
+    mechanical = {"section": "mechanical", "path": "f", "pointer": "/mechanical/0"}
+    assert run.resolve_override("o/r", _rule_only_result(entries=[mechanical]), False)
     commits.append({"author": {"login": "stranger"}})
     assert run.resolve_override("o/r", _rule_only_result(), False) is None
     commits[-1] = {"author": None}

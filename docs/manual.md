@@ -266,7 +266,7 @@ Data sheets give stiffness, strength, impact and heat values, often **per print 
 
 `ofd validate` checks the sources, the value in the quote, dates in the future and that the unit fits the property (errors). It warns about a print direction on moulded bars and about repeated entries (same property, direction, condition, standard, unit and specimen).
 
-On a pull request, the `Sustainability sources` check also checks every new or changed mechanical value against its source, and a PR that touches mechanical data never merges automatically. See [automated review](automated-review.md#sustainability-data).
+On a pull request, the automated review also checks every new or changed mechanical value against its source. Mechanical data alone doesn't stop a PR from merging automatically. A value the review can't find on its data sheet is listed as a note in the review comment for you to fix, and the PR then waits for a maintainer until it is fixed. See [automated review](automated-review.md#sustainability-data).
 
 ### Where it goes
 `mechanical` is an array on `filament.json`. Variants don't override it: a data sheet covers the product line.
