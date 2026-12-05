@@ -525,3 +525,26 @@ def test_checks_only_pending():
     assert merge.checks_only_pending({"a": "pending", "b": "success", "Auto-merge": "neutral"})
     assert not merge.checks_only_pending({"a": "pending", "b": "failure"})
     assert not merge.checks_only_pending({"a": "success"})
+
+
+def test_the_review_reads_the_same_auto_merge_settings_as_the_check():
+    """The review comment's "Auto-merge:" line is worked out by ``ofd review post``,
+    through ``merge.settings()``; without the variables it reads auto-merge as off and
+    says so on every PR."""
+    import yaml
+
+    def steps(path):
+        doc = yaml.safe_load((ROOT / ".github/workflows" / path).read_text())
+        return [step for job in doc["jobs"].values() for step in job.get("steps", [])]
+
+    def settings(step):
+        return {k: v for k, v in (step.get("env") or {}).items() if k.startswith("OFD_AUTOMERGE")}
+
+    wanted = {}
+    for step in steps("auto_merge.yaml"):
+        wanted |= settings(step)
+    assert {"OFD_AUTOMERGE", "OFD_AUTOMERGE_APP_ID", "OFD_AUTOMERGE_BLOCKED_USERS"} <= set(wanted)
+    posts = [s for s in steps("ai_review.yaml") if "ofd review post" in s.get("run", "")]
+    assert posts
+    for step in posts:
+        assert settings(step) == wanted, step["name"]

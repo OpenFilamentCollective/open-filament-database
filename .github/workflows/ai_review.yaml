@@ -264,6 +264,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OFD_WEBUI_URL: ${{ vars.OFD_WEBUI_URL }}
           DROP: ${{ steps.pr.outputs.drop }}
+          # `ofd review post` works out the comment's "Auto-merge:" line, with the same
+          # settings as auto_merge.yaml; without them it reads auto-merge as off.
+          OFD_AUTOMERGE: ${{ vars.OFD_AUTOMERGE }}
+          OFD_AUTOMERGE_APP_ID: ${{ vars.OFD_REPO_BOT_APP_ID }}
+          OFD_AUTOMERGE_BLOCKED_USERS: ${{ vars.OFD_AUTOMERGE_BLOCKED_USERS }}
         run: |
           flags=()
           [ "$DROP" = true ] && flags+=(--drop-override)
