@@ -1,0 +1,8 @@
+{
+  "id": "glow_natural",
+  "name": "Glow Natural",
+  "color_hex": "#ECE7D2",
+  "traits": {
+    "glow": true
+  }
+}

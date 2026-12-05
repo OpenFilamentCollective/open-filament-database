@@ -1,0 +1,8 @@
+{
+  "id": "white_glow_blue",
+  "name": "White Glow Blue",
+  "color_hex": "#E7E7E7",
+  "traits": {
+    "glow": true
+  }
+}

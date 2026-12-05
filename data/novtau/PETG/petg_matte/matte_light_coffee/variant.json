@@ -1,0 +1,8 @@
+{
+  "id": "matte_light_coffee",
+  "name": "Matte Light Coffee",
+  "color_hex": "#C28656",
+  "traits": {
+    "matte": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "matte_pink",
+  "name": "Matte Pink",
+  "color_hex": "#F3B6BF",
+  "traits": {
+    "matte": true
+  }
+}

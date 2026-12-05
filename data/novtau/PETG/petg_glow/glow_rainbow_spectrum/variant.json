@@ -1,0 +1,8 @@
+{
+  "id": "glow_rainbow_spectrum",
+  "name": "Glow Rainbow Spectrum",
+  "color_hex": "#B5F4B5",
+  "traits": {
+    "glow": true
+  }
+}

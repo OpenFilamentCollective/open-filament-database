@@ -1,0 +1,8 @@
+{
+  "id": "violet",
+  "name": "Violet",
+  "color_hex": "#C5D4EF",
+  "traits": {
+    "iridescent": true
+  }
+}

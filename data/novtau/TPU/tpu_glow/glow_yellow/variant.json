@@ -1,0 +1,8 @@
+{
+  "id": "glow_yellow",
+  "name": "Glow Yellow",
+  "color_hex": "#EFE9A7",
+  "traits": {
+    "glow": true
+  }
+}

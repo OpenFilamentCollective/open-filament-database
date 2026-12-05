@@ -1,0 +1,8 @@
+{
+  "id": "firefly_green",
+  "name": "Firefly Green",
+  "color_hex": "#E6E6E6",
+  "traits": {
+    "glow": true
+  }
+}

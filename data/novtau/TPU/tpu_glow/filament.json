@@ -1,0 +1,6 @@
+{
+  "id": "tpu_glow",
+  "name": "TPU Glow",
+  "diameter_tolerance": 0.02,
+  "density": 1.24
+}

@@ -1,0 +1,8 @@
+{
+  "id": "gray",
+  "name": "Gray",
+  "color_hex": "#959595",
+  "traits": {
+    "high_flow": true
+  }
+}

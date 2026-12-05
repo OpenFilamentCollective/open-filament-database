@@ -1,0 +1,8 @@
+{
+  "id": "matte_khaki",
+  "name": "Matte Khaki",
+  "color_hex": "#CFA684",
+  "traits": {
+    "matte": true
+  }
+}
