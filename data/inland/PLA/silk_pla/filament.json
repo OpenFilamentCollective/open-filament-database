@@ -1,5 +1,8 @@
 {
   "uuid": "1840675b-3489-4883-9b6a-ccf6cb17fd27",
+  "moved_from": [
+    "4bd5c220-ed17-495c-824f-d630300200fa"
+  ],
   "id": "silk_pla",
   "name": "Silk PLA",
   "diameter_tolerance": 0.02,

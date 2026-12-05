@@ -1,7 +1,18 @@
 [
   {
     "uuid": "e8603568-f9cf-4200-a099-3d2e0a2290a4",
+    "moved_from": [
+      "f123215e-ce84-4b7e-9635-fa432bd849d5"
+    ],
     "filament_weight": 1000,
-    "diameter": 1.75
+    "diameter": 1.75,
+    "gtin": "618996769100",
+    "article_number": "MCPLASILKMYSTIC",
+    "purchase_links": [
+      {
+        "store_id": "microcenter",
+        "url": "https://microcenter.com/product/670190/inland-175mm-pla-silky-3d-printer-filament-triple-color-10-kg-(22-lbs)-spool-mystic-(black-gold-green)"
+      }
+    ]
   }
 ]

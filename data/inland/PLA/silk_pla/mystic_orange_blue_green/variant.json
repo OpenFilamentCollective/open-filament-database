@@ -1,5 +1,8 @@
 {
   "uuid": "e6a35e12-9879-4a9d-af4f-53ec96ab753e",
+  "moved_from": [
+    "43f83e12-0eb0-4dcd-8fc4-b204a6f047bc"
+  ],
   "id": "mystic_orange_blue_green",
   "name": "Mystic Orange Blue Green",
   "color_hex": [
