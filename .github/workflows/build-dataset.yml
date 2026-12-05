@@ -111,14 +111,19 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
+      # Named per attempt: a re-run keeps the earlier attempt's artifacts, and
+      # deploy-pages refuses to deploy when two share a name.
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist/
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
       # Get the last release tag for generating release notes
       - name: Get last release tag
