@@ -1,0 +1,72 @@
+[
+  {
+    "filament_weight": 500,
+    "diameter": 1.75,
+    "container_outer_diameter": 200,
+    "container_hole_diameter": 51,
+    "container_width": 43
+  },
+  {
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_outer_diameter": 200,
+    "container_hole_diameter": 51,
+    "container_width": 80
+  },
+  {
+    "filament_weight": 3000,
+    "diameter": 1.75,
+    "container_outer_diameter": 300,
+    "container_hole_diameter": 51,
+    "container_width": 100
+  },
+  {
+    "filament_weight": 5000,
+    "diameter": 1.75,
+    "container_outer_diameter": 355,
+    "container_hole_diameter": 35,
+    "container_width": 165
+  },
+  {
+    "filament_weight": 9000,
+    "diameter": 1.75,
+    "container_outer_diameter": 355,
+    "container_hole_diameter": 36,
+    "container_width": 167
+  },
+  {
+    "filament_weight": 500,
+    "diameter": 2.85,
+    "container_outer_diameter": 200,
+    "container_hole_diameter": 51,
+    "container_width": 43
+  },
+  {
+    "filament_weight": 1000,
+    "diameter": 2.85,
+    "container_outer_diameter": 200,
+    "container_hole_diameter": 51,
+    "container_width": 80
+  },
+  {
+    "filament_weight": 3000,
+    "diameter": 2.85,
+    "container_outer_diameter": 300,
+    "container_hole_diameter": 51,
+    "container_width": 100
+  },
+  {
+    "filament_weight": 5000,
+    "diameter": 2.85,
+    "container_outer_diameter": 355,
+    "container_hole_diameter": 35,
+    "container_width": 165
+  },
+  {
+    "filament_weight": 9000,
+    "diameter": 2.85,
+    "container_outer_diameter": 355,
+    "container_hole_diameter": 36,
+    "container_width": 167
+  }
+]

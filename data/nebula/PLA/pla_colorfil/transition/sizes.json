@@ -1,0 +1,16 @@
+[
+  {
+    "filament_weight": 1000,
+    "diameter": 1.75,
+    "container_outer_diameter": 200,
+    "container_hole_diameter": 51,
+    "container_width": 80
+  },
+  {
+    "filament_weight": 1000,
+    "diameter": 2.85,
+    "container_outer_diameter": 200,
+    "container_hole_diameter": 51,
+    "container_width": 80
+  }
+]
