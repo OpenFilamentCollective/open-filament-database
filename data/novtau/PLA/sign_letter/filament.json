@@ -1,0 +1,6 @@
+{
+  "id": "sign_letter",
+  "name": "Sign Letter Blackout",
+  "diameter_tolerance": 0.02,
+  "density": 1.24
+}

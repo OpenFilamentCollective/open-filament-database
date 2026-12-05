@@ -1,0 +1,8 @@
+{
+  "id": "red_rose",
+  "name": "Red Rose",
+  "color_hex": "#F69CA9",
+  "traits": {
+    "iridescent": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "candy",
+  "name": "Candy",
+  "color_hex": "#F5B05C",
+  "traits": {
+    "coextruded": true
+  }
+}

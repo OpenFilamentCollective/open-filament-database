@@ -1,0 +1,8 @@
+{
+  "id": "matte_pale_yellow",
+  "name": "Matte Pale Yellow",
+  "color_hex": "#EAD492",
+  "traits": {
+    "matte": true
+  }
+}

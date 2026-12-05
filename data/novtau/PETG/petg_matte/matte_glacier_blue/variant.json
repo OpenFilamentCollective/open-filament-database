@@ -1,0 +1,8 @@
+{
+  "id": "matte_glacier_blue",
+  "name": "Matte Glacier Blue",
+  "color_hex": "#77CECC",
+  "traits": {
+    "matte": true
+  }
+}

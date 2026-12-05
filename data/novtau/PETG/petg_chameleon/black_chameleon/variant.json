@@ -1,0 +1,8 @@
+{
+  "id": "black_chameleon",
+  "name": "Black Chameleon",
+  "color_hex": "#5A767C",
+  "traits": {
+    "iridescent": true
+  }
+}

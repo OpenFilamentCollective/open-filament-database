@@ -1,0 +1,8 @@
+{
+  "id": "glow_rainbow_earth",
+  "name": "Glow Rainbow Earth",
+  "color_hex": "#B8A87B",
+  "traits": {
+    "glow": true
+  }
+}

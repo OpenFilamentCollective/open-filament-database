@@ -1,0 +1,8 @@
+{
+  "id": "four_leaf_clover",
+  "name": "Four-Leaf Clover",
+  "color_hex": "#9EE39A",
+  "traits": {
+    "iridescent": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "matte_apricot",
+  "name": "Matte Apricot",
+  "color_hex": "#ECCF98",
+  "traits": {
+    "matte": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "polaris",
+  "name": "Polaris",
+  "color_hex": "#52CAB8",
+  "traits": {
+    "iridescent": true
+  }
+}
